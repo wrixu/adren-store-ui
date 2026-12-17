@@ -1,14 +1,15 @@
 "use client";
 
 import React from "react";
-import { motion } from "framer-motion";
-import { Box, Plus, X, Zap } from "lucide-react";
+import { Plus, X, Zap } from "lucide-react";
 import { Lang, Product } from "@/types/store";
 
 export interface V4VisualConfig {
-  gradient: string;
+  foilGradient: string;
+  accentBar: string;
   iconColor: string;
   callout: string;
+  serialCode: string;
   subTag: string;
   durationEn: string;
   durationAr: string;
@@ -18,59 +19,71 @@ export interface V4VisualConfig {
 
 export const V4_VISUAL_MAP: Record<string, V4VisualConfig> = {
   "pubg-uc": {
-    gradient: "linear-gradient(135deg, #2563EB 0%, #1E3A8A 48%, #091326 100%)",
+    foilGradient: "linear-gradient(135deg, #1D4ED8 0%, #172554 58%, #0B1221 100%)",
+    accentBar: "#3B82F6",
     iconColor: "#1D4ED8",
     callout: "660 UC",
+    serialCode: "ADR-UC·01",
     subTag: "PLAYER ID",
-    durationEn: "5–15 SEC · DIRECT",
+    durationEn: "5–15 SEC · MENA",
     durationAr: "5–15 ثانية · مباشر",
-    heroBadgeEn: "MOST WANTED #1",
-    heroBadgeAr: "الأكثر طلباً #1",
+    heroBadgeEn: "FLAGSHIP PASS · #01",
+    heroBadgeAr: "البطاقة الرائدة · #01",
   },
   "freefire-diamonds": {
-    gradient: "linear-gradient(135deg, #E11D48 0%, #9F1239 52%, #3B0719 100%)",
+    foilGradient: "linear-gradient(135deg, #E11D48 0%, #881337 58%, #1F0812 100%)",
+    accentBar: "#F43F5E",
     iconColor: "#E11D48",
     callout: "520+52",
+    serialCode: "ADR-FF·02",
     subTag: "GARENA ID",
     durationEn: "INSTANT · MENA",
     durationAr: "فوري · MENA",
-    heroBadgeEn: "FAST TOP-UP",
-    heroBadgeAr: "شحن سريع",
+    heroBadgeEn: "EXPRESS ID",
+    heroBadgeAr: "شحن فوري",
   },
   "mlbb-diamonds": {
-    gradient: "linear-gradient(135deg, #3B82F6 0%, #1E40AF 55%, #0B1636 100%)",
+    foilGradient: "linear-gradient(135deg, #2563EB 0%, #1E3A8A 60%, #0C152B 100%)",
+    accentBar: "#60A5FA",
     iconColor: "#2563EB",
     callout: "278 ✦",
+    serialCode: "ADR-ML·03",
     subTag: "ID + ZONE",
-    durationEn: "10 SEC · OFFICIAL",
+    durationEn: "10 SEC · DIRECT",
     durationAr: "10 ثوانٍ · رسمي",
     heroBadgeEn: "DIRECT ZONE",
     heroBadgeAr: "سيرفر مباشر",
   },
   "jawaker-tokens": {
-    gradient: "linear-gradient(135deg, #BE123C 0%, #7F1D1D 55%, #2D070F 100%)",
+    foilGradient: "linear-gradient(135deg, #BE123C 0%, #7F1D1D 60%, #23080F 100%)",
+    accentBar: "#FB7185",
     iconColor: "#BE123C",
     callout: "50K",
+    serialCode: "ADR-JW·04",
     subTag: "TOKENS ID",
     durationEn: "INSTANT · VIP",
     durationAr: "فوري · VIP",
-    heroBadgeEn: "MENA HIT",
-    heroBadgeAr: "الأكثر مبيعاً",
+    heroBadgeEn: "MENA FAVORITE",
+    heroBadgeAr: "الأكثر طلباً",
   },
   "psn-us": {
-    gradient: "linear-gradient(135deg, #0070D1 0%, #00439C 52%, #001A40 100%)",
+    foilGradient: "linear-gradient(135deg, #0070D1 0%, #003985 60%, #051636 100%)",
+    accentBar: "#38BDF8",
     iconColor: "#0052CC",
     callout: "25$ US",
-    subTag: "AUTO CODE",
+    serialCode: "ADR-PS·05",
+    subTag: "AUTO PIN",
     durationEn: "DIGITAL PIN · US",
     durationAr: "كود رقمي · أمريكي",
-    heroBadgeEn: "MOST WANTED #2",
-    heroBadgeAr: "الأكثر طلباً #2",
+    heroBadgeEn: "FLAGSHIP PASS · #02",
+    heroBadgeAr: "البطاقة الرائدة · #02",
   },
   "steam-wallet": {
-    gradient: "linear-gradient(135deg, #336699 0%, #1B2838 56%, #0B121B 100%)",
+    foilGradient: "linear-gradient(135deg, #2C5364 0%, #1B2838 60%, #0D141D 100%)",
+    accentBar: "#66C0F4",
     iconColor: "#1B2838",
     callout: "20$ USD",
+    serialCode: "ADR-ST·06",
     subTag: "GLOBAL KEY",
     durationEn: "INSTANT CODE",
     durationAr: "كود فوري عالمي",
@@ -78,9 +91,11 @@ export const V4_VISUAL_MAP: Record<string, V4VisualConfig> = {
     heroBadgeAr: "مفتاح عالمي",
   },
   "xbox-pass": {
-    gradient: "linear-gradient(135deg, #16A34A 0%, #107C10 54%, #052E16 100%)",
+    foilGradient: "linear-gradient(135deg, #16A34A 0%, #14532D 60%, #072211 100%)",
+    accentBar: "#4ADE80",
     iconColor: "#107C10",
     callout: "ULTIMATE",
+    serialCode: "ADR-XB·07",
     subTag: "GAME PASS",
     durationEn: "30 DAYS · GLOBAL",
     durationAr: "30 يوم · عالمي",
@@ -88,9 +103,11 @@ export const V4_VISUAL_MAP: Record<string, V4VisualConfig> = {
     heroBadgeAr: "كونسول و PC",
   },
   "valorant-card": {
-    gradient: "linear-gradient(135deg, #FF4655 0%, #B91C1C 55%, #37090E 100%)",
+    foilGradient: "linear-gradient(135deg, #FF4655 0%, #991B1B 60%, #2B080D 100%)",
+    accentBar: "#FF4655",
     iconColor: "#E11D48",
     callout: "1000 VP",
+    serialCode: "ADR-VL·08",
     subTag: "RIOT PIN",
     durationEn: "INSTANT CODE",
     durationAr: "كود Riot فوري",
@@ -98,29 +115,35 @@ export const V4_VISUAL_MAP: Record<string, V4VisualConfig> = {
     heroBadgeAr: "بطاقة رسمية",
   },
   "chatgpt-plus": {
-    gradient: "linear-gradient(135deg, #10A37F 0%, #047857 54%, #042920 100%)",
+    foilGradient: "linear-gradient(135deg, #10A37F 0%, #065F46 60%, #05221B 100%)",
+    accentBar: "#34D399",
     iconColor: "#059669",
     callout: "PLUS",
+    serialCode: "ADR-AI·09",
     subTag: "PRIVATE KEY",
     durationEn: "30 DAYS · PRO",
     durationAr: "30 يوم · خاص",
-    heroBadgeEn: "MOST WANTED #3",
-    heroBadgeAr: "الأكثر طلباً #3",
+    heroBadgeEn: "FLAGSHIP PASS · #03",
+    heroBadgeAr: "البطاقة الرائدة · #03",
   },
   "claude-pro": {
-    gradient: "linear-gradient(135deg, #C2415C 0%, #881337 56%, #2F0B1A 100%)",
+    foilGradient: "linear-gradient(135deg, #B91C4A 0%, #6D1230 60%, #220813 100%)",
+    accentBar: "#FB7185",
     iconColor: "#9F1239",
     callout: "PRO AI",
+    serialCode: "ADR-CL·10",
     subTag: "WORKSPACE",
     durationEn: "30 DAYS · CLAUDE",
     durationAr: "30 يوم · رسمي",
-    heroBadgeEn: "AI STUDIO",
+    heroBadgeEn: "AI WORKSPACE",
     heroBadgeAr: "ذكاء اصطناعي",
   },
   "netflix-uhd": {
-    gradient: "linear-gradient(135deg, #E50914 0%, #991B1B 55%, #350608 100%)",
+    foilGradient: "linear-gradient(135deg, #DC2626 0%, #7F1D1D 60%, #260709 100%)",
+    accentBar: "#EF4444",
     iconColor: "#E50914",
     callout: "4K UHD",
+    serialCode: "ADR-NF·11",
     subTag: "PRIVATE PIN",
     durationEn: "30 DAYS · ULTRA",
     durationAr: "30 يوم · 4K",
@@ -128,29 +151,35 @@ export const V4_VISUAL_MAP: Record<string, V4VisualConfig> = {
     heroBadgeAr: "جودة 4K",
   },
   "spotify-duo": {
-    gradient: "linear-gradient(135deg, #1DB954 0%, #15803D 55%, #062914 100%)",
+    foilGradient: "linear-gradient(135deg, #1DB954 0%, #14532D 60%, #062111 100%)",
+    accentBar: "#22C55E",
     iconColor: "#16A34A",
     callout: "3M KEY",
+    serialCode: "ADR-SP·12",
     subTag: "INDIVIDUAL",
     durationEn: "90 DAYS · OFFICIAL",
     durationAr: "90 يوم · رسمي",
-    heroBadgeEn: "MUSIC PASS",
+    heroBadgeEn: "OFFICIAL KEY",
     heroBadgeAr: "تفعيل رسمي",
   },
   "telegram-premium": {
-    gradient: "linear-gradient(135deg, #229ED9 0%, #0284C7 54%, #093552 100%)",
+    foilGradient: "linear-gradient(135deg, #0284C7 0%, #075985 60%, #08273D 100%)",
+    accentBar: "#38BDF8",
     iconColor: "#0284C7",
     callout: "6 MONTHS",
+    serialCode: "ADR-TG·13",
     subTag: "DIRECT @",
     durationEn: "15 SEC · GIFT",
     durationAr: "15 ثانية · إهداء",
-    heroBadgeEn: "MOST WANTED #4",
-    heroBadgeAr: "الأكثر طلباً #4",
+    heroBadgeEn: "FLAGSHIP PASS · #04",
+    heroBadgeAr: "البطاقة الرائدة · #04",
   },
   "telegram-stars": {
-    gradient: "linear-gradient(135deg, #0EA5E9 0%, #1D4ED8 54%, #111D47 100%)",
+    foilGradient: "linear-gradient(135deg, #0EA5E9 0%, #1E40AF 60%, #0E1B3E 100%)",
+    accentBar: "#60A5FA",
     iconColor: "#2563EB",
     callout: "500 ★",
+    serialCode: "ADR-TS·14",
     subTag: "TG STARS",
     durationEn: "INSTANT · @USER",
     durationAr: "فوري · عبر المعرّف",
@@ -158,19 +187,23 @@ export const V4_VISUAL_MAP: Record<string, V4VisualConfig> = {
     heroBadgeAr: "نجوم فورية",
   },
   "discord-nitro": {
-    gradient: "linear-gradient(135deg, #5865F2 0%, #4338CA 54%, #1A1745 100%)",
+    foilGradient: "linear-gradient(135deg, #5865F2 0%, #3730A3 60%, #17143D 100%)",
+    accentBar: "#818CF8",
     iconColor: "#4F46E5",
     callout: "NITRO",
+    serialCode: "ADR-DC·15",
     subTag: "2 BOOSTS",
     durationEn: "30 DAYS · CLAIM",
     durationAr: "30 يوم · بوست",
-    heroBadgeEn: "NITRO BOOST",
+    heroBadgeEn: "NITRO PASS",
     heroBadgeAr: "ديسكورد بوست",
   },
   "tiktok-growth": {
-    gradient: "linear-gradient(135deg, #F43F5E 0%, #881337 54%, #17171D 100%)",
+    foilGradient: "linear-gradient(135deg, #F43F5E 0%, #881337 60%, #16161C 100%)",
+    accentBar: "#FB7185",
     iconColor: "#E11D48",
     callout: "1000",
+    serialCode: "ADR-TT·16",
     subTag: "TT COINS",
     durationEn: "2–5 MIN · @HANDLE",
     durationAr: "2–5 دقائق · مباشر",
@@ -178,9 +211,11 @@ export const V4_VISUAL_MAP: Record<string, V4VisualConfig> = {
     heroBadgeAr: "عملات تيك توك",
   },
   "usdt-voucher": {
-    gradient: "linear-gradient(135deg, #26A17B 0%, #0F766E 54%, #042927 100%)",
+    foilGradient: "linear-gradient(135deg, #0D9488 0%, #115E59 60%, #052626 100%)",
+    accentBar: "#2DD4BF",
     iconColor: "#0D9488",
     callout: "25 USDT",
+    serialCode: "ADR-US·17",
     subTag: "ZERO GAS",
     durationEn: "AUTO VOUCHER",
     durationAr: "قسيمة فورية",
@@ -188,9 +223,11 @@ export const V4_VISUAL_MAP: Record<string, V4VisualConfig> = {
     heroBadgeAr: "بدون عمولة",
   },
   "adren-wallet-card": {
-    gradient: "linear-gradient(135deg, #10B981 0%, #0F766E 48%, #0F172A 100%)",
+    foilGradient: "linear-gradient(135deg, #059669 0%, #0F766E 54%, #0B1324 100%)",
+    accentBar: "#10B981",
     iconColor: "#059669",
     callout: "25$",
+    serialCode: "ADR-WL·18",
     subTag: "VAULT CARD",
     durationEn: "INSTANT REDEEM",
     durationAr: "شحن محفظة فوري",
@@ -198,9 +235,11 @@ export const V4_VISUAL_MAP: Record<string, V4VisualConfig> = {
     heroBadgeAr: "بطاقة أدرين",
   },
   "perplexity-vault": {
-    gradient: "linear-gradient(135deg, #334155 0%, #1E293B 54%, #0F172A 100%)",
+    foilGradient: "linear-gradient(135deg, #334155 0%, #1E293B 60%, #0B111E 100%)",
+    accentBar: "#64748B",
     iconColor: "#334155",
     callout: "1 YEAR",
+    serialCode: "ADR-PX·19",
     subTag: "PRO VAULT",
     durationEn: "365 DAYS · AI",
     durationAr: "سنة كاملة · AI",
@@ -212,9 +251,11 @@ export const V4_VISUAL_MAP: Record<string, V4VisualConfig> = {
 export function getVisualConfig(productId: string): V4VisualConfig {
   return (
     V4_VISUAL_MAP[productId] || {
-      gradient: "linear-gradient(135deg, #2563EB 0%, #0F172A 100%)",
+      foilGradient: "linear-gradient(135deg, #1D4ED8 0%, #0B1221 100%)",
+      accentBar: "#3B82F6",
       iconColor: "#2563EB",
       callout: "PASS",
+      serialCode: "ADR-00",
       subTag: "DIGITAL",
       durationEn: "INSTANT",
       durationAr: "فوري",
@@ -225,11 +266,11 @@ export function getVisualConfig(productId: string): V4VisualConfig {
 }
 
 /**
- * Crisp high-contrast brand symbol inside a floating white rounded-2xl tile.
+ * Crisp high-contrast brand mark rendered inside an anodized corner emblem frame.
  */
 export function V4BrandEmblem({
   productId,
-  size = 28,
+  size = 24,
 }: {
   productId: string;
   size?: number;
@@ -397,181 +438,162 @@ export function V4BrandEmblem({
   }
 }
 
-interface CollectibleArtworkProps {
+interface MetalCardFaceProps {
   product: Product;
   lang: Lang;
   outOfStock?: boolean;
-  compact?: boolean;
+  overrideCallout?: string;
+  overrideStock?: number;
+  showcaseMode?: boolean;
 }
 
 /**
- * Rich collectible digital vault keycard face.
+ * Executive anodized-alloy Metal Pass face.
+ * Uses pure CSS GPU layers (zero backdrop-filter blur) for 60fps mobile scroll.
  */
-export function V4CollectibleArtwork({
+export function V4MetalPassFace({
   product,
   lang,
   outOfStock = false,
-  compact = false,
-}: CollectibleArtworkProps) {
+  overrideCallout,
+  overrideStock,
+  showcaseMode = false,
+}: MetalCardFaceProps) {
   const cfg = getVisualConfig(product.id);
   const defaultPkg =
     product.packages.find((pk) => pk.id === product.defaultPackageId) ||
     product.packages[0];
-  const stockCount = outOfStock ? 0 : defaultPkg.stock;
+  const stockCount = outOfStock ? 0 : overrideStock ?? defaultPkg.stock;
   const isLowStock = stockCount > 0 && stockCount <= 25;
+  const headline = overrideCallout || cfg.callout;
 
   return (
     <div
       className={`relative overflow-hidden select-none ${
-        compact ? "rounded-2xl" : "rounded-t-2xl"
+        showcaseMode ? "rounded-2xl border border-white/15" : "rounded-t-2xl"
       }`}
       style={{
         background: outOfStock
-          ? "linear-gradient(135deg, #27272A 0%, #18181B 55%, #09090B 100%)"
-          : cfg.gradient,
+          ? "linear-gradient(135deg, #27272A 0%, #18181B 60%, #09090B 100%)"
+          : cfg.foilGradient,
       }}
     >
-      {/* Dot-grid texture overlay */}
-      <div className="absolute inset-0 v4-card-dots opacity-55 pointer-events-none" />
-
-      {/* Glossy diagonal sheen */}
+      {/* Top 2px precision accent bevel */}
       <div
-        className="absolute inset-0 pointer-events-none"
-        style={{
-          background:
-            "linear-gradient(125deg, rgba(255,255,255,0.16) 0%, rgba(255,255,255,0.03) 34%, transparent 60%)",
-        }}
+        className="h-[2px] w-full opacity-90"
+        style={{ backgroundColor: outOfStock ? "#52525B" : cfg.accentBar }}
       />
 
-      {/* Concentric dashed precision vault arcs in top-end corner */}
-      <svg
-        className="absolute -top-6 -end-6 w-28 h-28 text-white/20 pointer-events-none"
-        viewBox="0 0 120 120"
-        fill="none"
-      >
-        <circle
-          cx="60"
-          cy="60"
-          r="30"
-          stroke="currentColor"
-          strokeWidth="1"
-          strokeDasharray="3 4"
-        />
-        <circle
-          cx="60"
-          cy="60"
-          r="48"
-          stroke="currentColor"
-          strokeWidth="1"
-          strokeDasharray="3 5"
-        />
-      </svg>
+      {/* Subtle architectural dot matrix */}
+      <div className="absolute inset-0 v4-card-dots opacity-40 pointer-events-none" />
 
-      <div className={`relative z-10 ${compact ? "p-5" : "p-3.5 sm:p-4"}`}>
-        {/* Top Metadata Badges */}
-        {!compact && (
-          <div className="flex items-center justify-between gap-2 mb-3">
+      {/* Oversized faint background emblem watermark */}
+      <div className="absolute -bottom-4 -end-4 opacity-[0.11] pointer-events-none scale-[2.3] rotate-[-12deg]">
+        <V4BrandEmblem productId={product.id} size={42} />
+      </div>
+
+      <div className={`relative z-10 ${showcaseMode ? "p-4 sm:p-5" : "p-3 sm:p-3.5"}`}>
+        {/* Top Row: Brand Chip + Stock + Instant Indicator */}
+        <div className="flex items-center justify-between gap-1 mb-3">
+          <span
+            dir="ltr"
+            className="font-mono text-[8px] sm:text-[10px] font-semibold tracking-wide text-white/85 bg-black/35 border border-white/10 rounded-md px-1.5 sm:px-2 py-0.5 whitespace-nowrap"
+          >
+            {product.brandTag}
+          </span>
+
+          <div className="flex items-center gap-1 shrink-0">
             <span
-              className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold backdrop-blur-md border ${
+              className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[10px] font-semibold border ${
                 outOfStock
-                  ? "bg-rose-950/85 border-rose-500/35 text-rose-300"
+                  ? "bg-rose-950/90 border-rose-500/35 text-rose-300"
                   : isLowStock
-                  ? "bg-black/50 border-rose-400/35 text-rose-200"
-                  : "bg-black/45 border-white/15 text-emerald-300"
+                  ? "bg-black/45 border-rose-400/35 text-rose-200"
+                  : "bg-black/45 border-white/12 text-emerald-300"
               }`}
             >
-              {outOfStock ? (
-                <span>{lang === "ar" ? "نفد المخزون" : "Out of stock"}</span>
-              ) : (
-                <>
-                  <Box className="w-3 h-3 text-emerald-400 shrink-0" />
-                  <span className="tabular-nums">
-                    {isLowStock
-                      ? lang === "ar"
-                        ? `باقي ${stockCount}`
-                        : `Only ${stockCount} left`
-                      : stockCount}
-                  </span>
-                </>
-              )}
-            </span>
-
-            <span className="w-7 h-7 rounded-full bg-black/45 border border-white/15 backdrop-blur-md flex items-center justify-center shrink-0">
-              <Zap
-                className={`w-3.5 h-3.5 ${
-                  outOfStock ? "text-zinc-500" : "text-emerald-400"
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  outOfStock
+                    ? "bg-rose-400"
+                    : isLowStock
+                    ? "bg-rose-400"
+                    : "bg-emerald-400"
                 }`}
               />
+              <span className="tabular-nums">
+                {outOfStock
+                  ? lang === "ar"
+                    ? "نفد"
+                    : "Out"
+                  : stockCount}
+              </span>
             </span>
-          </div>
-        )}
 
-        {/* Centerpiece White Icon Tile + Oversized Callout */}
-        <div
-          className={`flex flex-col items-center text-center ${
-            compact ? "py-2 gap-2.5" : "py-1.5 gap-2"
-          }`}
-        >
+            {!outOfStock && (
+              <span className="w-5 h-5 rounded-md bg-black/45 border border-white/12 flex items-center justify-center">
+                <Zap className="w-3 h-3 text-emerald-400" />
+              </span>
+            )}
+          </div>
+        </div>
+
+        {/* Middle: Corner-Anchored White Anodized Emblem + Bold Callout */}
+        <div className="flex items-center gap-3 py-1">
           <div
             className={`${
-              compact ? "w-16 h-16 rounded-2xl" : "w-13 h-13 sm:w-14 sm:h-14 rounded-2xl"
-            } bg-white flex items-center justify-center shadow-[0_12px_28px_rgba(0,0,0,0.36)] ${
-              outOfStock ? "opacity-55 grayscale" : ""
+              showcaseMode ? "w-12 h-12 rounded-xl" : "w-10 h-10 sm:w-11 sm:h-11 rounded-xl"
+            } bg-white flex items-center justify-center shrink-0 shadow-[inset_0_-2px_0_rgba(0,0,0,0.08)] ${
+              outOfStock ? "opacity-50 grayscale" : ""
             }`}
           >
-            <V4BrandEmblem productId={product.id} size={compact ? 36 : 30} />
+            <V4BrandEmblem productId={product.id} size={showcaseMode ? 28 : 24} />
           </div>
 
-          <div className="space-y-1">
+          <div className="min-w-0 flex-1">
             <div
               dir="ltr"
-              className={`font-display font-bold tracking-tight leading-none ${
-                compact ? "text-2xl sm:text-3xl" : "text-lg sm:text-xl"
-              } ${outOfStock ? "text-zinc-400" : "text-white"}`}
+              className={`font-display font-bold tracking-tight leading-tight truncate ${
+                showcaseMode ? "text-xl sm:text-2xl" : "text-base sm:text-lg"
+              } ${outOfStock ? "text-zinc-400 line-through" : "text-white"}`}
             >
-              {cfg.callout}
+              {headline}
             </div>
-            <div>
+            <div className="flex items-center gap-1.5 mt-0.5">
               <span
                 dir="ltr"
-                className="inline-flex items-center rounded-full border border-white/25 bg-black/25 px-2.5 py-0.5 font-mono text-[9px] sm:text-[10px] font-semibold tracking-wider text-white/90 backdrop-blur-sm"
+                className="font-mono text-[9px] sm:text-[10px] font-semibold text-white/80 tracking-wide"
               >
                 {cfg.subTag}
+              </span>
+              <span className="text-white/30 hidden sm:inline">·</span>
+              <span
+                dir="ltr"
+                className="font-mono text-[9px] text-white/60 hidden sm:inline"
+              >
+                {cfg.serialCode}
               </span>
             </div>
           </div>
         </div>
-
-        {/* Out-of-stock center stamp */}
-        {outOfStock && (
-          <div className="absolute inset-0 flex items-center justify-center pointer-events-none">
-            <div className="w-16 h-16 rounded-full border-2 border-rose-500/60 bg-rose-950/55 backdrop-blur-[2px] flex items-center justify-center">
-              <X className="w-8 h-8 text-rose-400" />
-            </div>
-          </div>
-        )}
       </div>
 
-      {/* Perforated Dashed Divider + Semicircular Side Notches + Edition Bar */}
-      <div className="relative z-10 pb-2.5 pt-1">
-        <div className="relative flex items-center">
-          <span className="w-3.5 h-3.5 rounded-full bg-[#04070E] -ms-2 shrink-0" />
-          <div className="flex-1 border-t border-dashed border-white/30 mx-1" />
-          <span className="w-3.5 h-3.5 rounded-full bg-[#04070E] -me-2 shrink-0" />
-        </div>
-        <p
-          dir={lang === "en" ? "ltr" : "rtl"}
-          className={`mt-1.5 text-center text-[9px] sm:text-[10px] font-semibold ${
-            lang === "en" ? "font-mono tracking-wider" : ""
-          } ${outOfStock ? "text-zinc-500" : "text-white/90"}`}
-        >
+      {/* Precision Perforated Seam + Edition Strip */}
+      <div className="relative z-10 px-3 sm:px-3.5 pb-2 pt-1.5 border-t border-dashed border-white/20 bg-black/25 flex items-center justify-between gap-2 text-[9px] sm:text-[10px]">
+        <span className="font-medium text-white/85 truncate">
           {lang === "ar" ? cfg.durationAr : cfg.durationEn}
-        </p>
+        </span>
+        <span dir="ltr" className="font-mono text-white/55 shrink-0">
+          {outOfStock ? "OFFLINE" : "VERIFIED"}
+        </span>
       </div>
     </div>
   );
 }
 
+/**
+ * High-FPS 60fps Metal Pass Card (Zero backdrop-blur, pure CSS GPU transform).
+ */
 export function V4CollectibleCard({
   product,
   lang,
@@ -586,10 +608,7 @@ export function V4CollectibleCard({
   onSelect: () => void;
 }) {
   return (
-    <motion.div
-      whileHover={{ y: -3 }}
-      whileTap={{ scale: 0.985 }}
-      transition={{ duration: 0.16, ease: "easeOut" }}
+    <div
       onClick={onSelect}
       role="button"
       tabIndex={0}
@@ -599,27 +618,24 @@ export function V4CollectibleCard({
           onSelect();
         }
       }}
-      className="group rounded-2xl border border-white/[0.09] bg-[#0B1221] overflow-hidden cursor-pointer transition-colors hover:border-blue-500/45 shadow-[0_12px_30px_rgba(0,0,0,0.45)] flex flex-col justify-between"
+      className="group rounded-2xl border border-white/[0.09] bg-[#0B111E] overflow-hidden cursor-pointer transition-transform duration-150 ease-out active:scale-[0.98] md:hover:-translate-y-0.5 md:hover:border-blue-500/45 flex flex-col justify-between will-change-transform"
     >
-      <V4CollectibleArtwork
+      <V4MetalPassFace
         product={product}
         lang={lang}
         outOfStock={outOfStock}
       />
 
-      {/* Tactile Dark Footer */}
-      <div className="p-3.5 sm:p-4 flex flex-col justify-between gap-3 flex-1 bg-[#0B1221]">
-        <h3 className="text-xs sm:text-sm font-semibold text-zinc-100 line-clamp-2 leading-snug min-h-[2.4rem]">
+      {/* Matte Alloy Bottom Dock */}
+      <div className="p-3 sm:p-3.5 flex flex-col justify-between gap-2.5 flex-1 bg-[#0B111E]">
+        <h3 className="text-xs sm:text-[13px] font-semibold text-zinc-100 line-clamp-2 leading-snug min-h-[2.25rem]">
           {lang === "ar" ? product.nameAr : product.nameEn}
         </h3>
 
-        <div className="flex items-end justify-between gap-2 pt-1">
+        <div className="flex items-center justify-between gap-2 pt-1.5 border-t border-white/[0.06]">
           <div className="min-w-0">
-            <span className="block text-[10px] text-zinc-400">
-              {lang === "ar" ? "السعر" : "Price"}
-            </span>
             <span
-              className={`font-display text-sm sm:text-base font-bold tabular-nums ${
+              className={`font-display text-sm sm:text-base font-bold tabular-nums block truncate ${
                 outOfStock ? "text-zinc-500" : "text-white"
               }`}
             >
@@ -629,26 +645,31 @@ export function V4CollectibleCard({
 
           <button
             type="button"
-            aria-label={lang === "ar" ? "طلب سريع" : "Quick add"}
+            aria-label={lang === "ar" ? "شراء" : "Buy"}
             onClick={(e) => {
               e.stopPropagation();
               onSelect();
             }}
-            className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-all active:scale-95 ${
+            className={`h-8 px-2.5 sm:px-3 rounded-lg inline-flex items-center justify-center gap-1 text-[11px] font-semibold shrink-0 transition-transform duration-150 active:scale-95 ${
               outOfStock
                 ? "bg-white/[0.06] text-zinc-500 border border-white/[0.08]"
-                : "bg-gradient-to-br from-blue-500 to-emerald-500 text-white shadow-[0_4px_14px_rgba(37,99,235,0.35)] hover:brightness-110"
+                : "bg-emerald-500 hover:bg-emerald-400 text-[#052E1C]"
             }`}
           >
             {outOfStock ? (
-              <X className="w-4 h-4" />
+              <X className="w-3.5 h-3.5" />
             ) : (
-              <Plus className="w-4 h-4 stroke-[2.5]" />
+              <>
+                <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+                <span className="hidden sm:inline">
+                  {lang === "ar" ? "شراء" : "Buy"}
+                </span>
+              </>
             )}
           </button>
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 }
 
@@ -671,8 +692,7 @@ export function V4ListRow({
     product.packages[0];
 
   return (
-    <motion.div
-      whileTap={{ scale: 0.99 }}
+    <div
       onClick={onSelect}
       role="button"
       tabIndex={0}
@@ -682,24 +702,24 @@ export function V4ListRow({
           onSelect();
         }
       }}
-      className="rounded-2xl border border-white/[0.09] bg-[#0B1221]/90 hover:border-blue-500/45 p-3 sm:p-3.5 flex items-center justify-between gap-3 cursor-pointer transition-colors"
+      className="rounded-xl border border-white/[0.09] bg-[#0B111E] hover:border-blue-500/45 p-3 flex items-center justify-between gap-3 cursor-pointer transition-transform duration-150 active:scale-[0.99]"
     >
       <div className="flex items-center gap-3 min-w-0">
         <div
-          className={`w-13 h-13 rounded-xl flex items-center justify-center shrink-0 border border-white/15 relative overflow-hidden ${
-            outOfStock ? "grayscale opacity-60" : ""
+          className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 border border-white/15 ${
+            outOfStock ? "grayscale opacity-55" : ""
           }`}
-          style={{ background: cfg.gradient }}
+          style={{ background: cfg.foilGradient }}
         >
-          <div className="w-8 h-8 rounded-lg bg-white flex items-center justify-center shadow">
-            <V4BrandEmblem productId={product.id} size={20} />
+          <div className="w-7 h-7 rounded-lg bg-white flex items-center justify-center">
+            <V4BrandEmblem productId={product.id} size={18} />
           </div>
         </div>
         <div className="min-w-0">
           <h3 className="text-xs sm:text-sm font-semibold text-white truncate">
             {lang === "ar" ? product.nameAr : product.nameEn}
           </h3>
-          <div className="flex items-center gap-2 mt-1 text-[11px]">
+          <div className="flex items-center gap-2 mt-0.5 text-[11px]">
             <span
               className={
                 outOfStock
@@ -723,34 +743,34 @@ export function V4ListRow({
         </div>
       </div>
 
-      <div className="flex items-center gap-3 shrink-0">
-        <div className="text-end">
-          <span className="block text-[10px] text-zinc-400">
-            {lang === "ar" ? "السعر" : "Price"}
-          </span>
-          <span
-            className={`font-display text-sm font-bold tabular-nums ${
-              outOfStock ? "text-zinc-500" : "text-white"
-            }`}
-          >
-            {formattedPrice}
-          </span>
-        </div>
+      <div className="flex items-center gap-2.5 shrink-0">
+        <span
+          className={`font-display text-sm font-bold tabular-nums ${
+            outOfStock ? "text-zinc-500" : "text-white"
+          }`}
+        >
+          {formattedPrice}
+        </span>
         <button
           type="button"
+          aria-label={lang === "ar" ? "شراء" : "Buy"}
           onClick={(e) => {
             e.stopPropagation();
             onSelect();
           }}
-          className={`w-9 h-9 rounded-xl flex items-center justify-center transition-all ${
+          className={`h-8 px-2.5 rounded-lg inline-flex items-center justify-center gap-1 text-[11px] font-semibold transition-transform active:scale-95 ${
             outOfStock
               ? "bg-white/[0.06] text-zinc-500 border border-white/[0.08]"
-              : "bg-gradient-to-br from-blue-500 to-emerald-500 text-white shadow-[0_4px_14px_rgba(37,99,235,0.3)]"
+              : "bg-emerald-500 hover:bg-emerald-400 text-[#052E1C]"
           }`}
         >
-          {outOfStock ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+          {outOfStock ? (
+            <X className="w-3.5 h-3.5" />
+          ) : (
+            <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
+          )}
         </button>
       </div>
-    </motion.div>
+    </div>
   );
 }

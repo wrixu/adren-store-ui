@@ -31,9 +31,9 @@ const VERSIONS = [
   {
     href: "/v4",
     code: "V4",
-    labelAr: "تيرمينال الخزنة",
-    labelEn: "Vault Terminal",
-    dotClass: "bg-blue-500",
+    labelAr: "البطاقات المعدنية",
+    labelEn: "Metal Pass",
+    dotClass: "bg-emerald-400",
   },
 ];
 
@@ -50,10 +50,10 @@ export function VersionSwitcher() {
   }
 
   return (
-    <div
-      className="fixed bottom-[86px] end-3 md:bottom-5 md:end-5 z-40 flex flex-col items-end gap-2"
-      dir={lang === "ar" ? "rtl" : "ltr"}
-    >
+      <div
+        className="fixed bottom-[70px] end-2.5 md:bottom-5 md:end-5 z-40 flex flex-col items-end gap-2"
+        dir={lang === "ar" ? "rtl" : "ltr"}
+      >
       {expanded && (
         <div className="w-56 rounded-2xl border border-white/10 bg-[#0E1015]/95 backdrop-blur-xl p-1.5 shadow-2xl">
           <div className="flex items-center justify-between px-2.5 py-1.5 border-b border-white/[0.06] mb-1">
@@ -101,7 +101,7 @@ export function VersionSwitcher() {
         type="button"
         onClick={() => setExpanded((prev) => !prev)}
         aria-label="Toggle design version switcher"
-        className="flex items-center gap-2 rounded-full border border-white/12 bg-[#111319]/92 px-3 py-2 text-xs font-medium text-zinc-100 shadow-lg backdrop-blur-xl transition-all hover:border-white/25 hover:bg-[#171A22] active:scale-95"
+        className="flex items-center gap-2 rounded-full border border-white/12 bg-[#0F1420]/95 px-3 py-2 text-xs font-medium text-zinc-100 shadow-lg transition-transform duration-150 hover:border-white/25 hover:bg-[#171A22] active:scale-95"
       >
         <Layers className="w-3.5 h-3.5 text-zinc-400" />
         <span className="flex items-center gap-1.5">

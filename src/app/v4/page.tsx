@@ -2,7 +2,6 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { motion } from "framer-motion";
 import {
   ArrowUpDown,
   BarChart3,
@@ -18,8 +17,6 @@ import {
   ReceiptText,
   Search,
   ShieldCheck,
-  ShoppingBag,
-  Sparkles,
   Store,
   UserCheck,
   Wallet,
@@ -69,14 +66,14 @@ const DEMO_OOS_PRODUCT: Product = {
   ],
 };
 
-const HERO_PASS_IDS = [
+const FLAGSHIP_PASS_IDS = [
   "pubg-uc",
   "psn-us",
   "chatgpt-plus",
   "telegram-premium",
 ];
 
-export default function V4VaultTerminalPage() {
+export default function V4MetalTerminalPage() {
   const {
     lang,
     currency,
@@ -109,15 +106,15 @@ export default function V4VaultTerminalPage() {
 
   const allV4Products = useMemo(() => [...PRODUCTS, DEMO_OOS_PRODUCT], []);
 
-  const heroPasses = useMemo(
+  const flagshipPasses = useMemo(
     () =>
-      HERO_PASS_IDS.map((id) => allV4Products.find((p) => p.id === id)).filter(
-        Boolean
-      ) as Product[],
+      FLAGSHIP_PASS_IDS.map((id) =>
+        allV4Products.find((p) => p.id === id)
+      ).filter(Boolean) as Product[],
     [allV4Products]
   );
 
-  const activeHero = heroPasses[heroSlide] || heroPasses[0];
+  const activeHero = flagshipPasses[heroSlide] || flagshipPasses[0];
   const activeHeroCfg = getVisualConfig(activeHero.id);
   const activeHeroPkg =
     activeHero.packages.find((pk) => pk.id === activeHero.defaultPackageId) ||
@@ -185,21 +182,28 @@ export default function V4VaultTerminalPage() {
 
   return (
     <div
-      className="min-h-dvh bg-[#04070E] text-white relative overflow-x-hidden pb-24 md:pb-12"
+      className="min-h-dvh bg-[#050811] text-white relative overflow-x-hidden pb-20 md:pb-12"
       dir={isAr ? "rtl" : "ltr"}
     >
-      {/* Atmospheric Dot-Grid + Cool Sapphire/Emerald Spotlights */}
-      <div className="fixed inset-0 v4-dot-grid opacity-75 pointer-events-none" />
+      {/* Non-fixed lightweight top ambient spotlight (zero fixed scroll repaint) */}
       <div
-        className="fixed inset-0 pointer-events-none"
+        className="absolute top-0 inset-x-0 h-[360px] v4-dot-grid pointer-events-none"
+        style={{
+          maskImage: "linear-gradient(to bottom, black 25%, transparent 100%)",
+          WebkitMaskImage:
+            "linear-gradient(to bottom, black 25%, transparent 100%)",
+        }}
+      />
+      <div
+        className="absolute top-0 inset-x-0 h-[280px] pointer-events-none"
         style={{
           background:
-            "radial-gradient(ellipse 75% 42% at 50% -10%, rgba(16,185,129,0.14), transparent 72%), radial-gradient(circle at 96% 24%, rgba(37,99,235,0.13), transparent 46%)",
+            "radial-gradient(ellipse 70% 55% at 50% -10%, rgba(16,185,129,0.14), transparent 72%)",
         }}
       />
 
-      {/* Sticky Glass Header */}
-      <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#04070E]/82 backdrop-blur-xl">
+      {/* Crisp Executive Header (Lightweight Alpha Fill, 60fps Mobile) */}
+      <header className="sticky top-0 z-30 border-b border-white/[0.08] bg-[#050811]/95">
         <div className="mx-auto max-w-6xl px-3 sm:px-6 h-14 sm:h-16 flex items-center justify-between gap-2">
           {/* Brand */}
           <div className="flex items-center gap-2 sm:gap-2.5 min-w-0 shrink-0">
@@ -211,13 +215,16 @@ export default function V4VaultTerminalPage() {
               />
             </Link>
             <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-2">
                 <span
                   dir="ltr"
                   className="font-display text-[12px] sm:text-sm font-bold tracking-tight whitespace-nowrap"
                 >
                   <span className="text-white">ADREN </span>
                   <span className="text-emerald-400">STORE</span>
+                </span>
+                <span className="hidden lg:inline-flex items-center gap-1 rounded border border-emerald-500/25 bg-emerald-500/10 px-1.5 py-0.5 text-[9px] font-mono text-emerald-400">
+                  VERIFIED
                 </span>
               </div>
               <p className="hidden sm:block text-[10px] font-mono text-zinc-400 tabular-nums whitespace-nowrap">
@@ -226,8 +233,8 @@ export default function V4VaultTerminalPage() {
             </div>
           </div>
 
-          {/* Desktop Center Floating Glass Pill Nav */}
-          <nav className="hidden md:flex items-center gap-1 rounded-full border border-white/[0.09] bg-[#0B1221]/90 p-1 backdrop-blur-xl shadow-lg">
+          {/* Desktop Underline Workspace Tabs */}
+          <nav className="hidden md:flex items-center gap-1 h-full">
             {navTabs.map((t) => {
               const Icon = t.icon;
               const active = activeTab === t.id;
@@ -236,10 +243,8 @@ export default function V4VaultTerminalPage() {
                   key={t.id}
                   type="button"
                   onClick={() => setActiveTab(t.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-all whitespace-nowrap ${
-                    active
-                      ? "bg-white/[0.12] text-white font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]"
-                      : "text-zinc-400 hover:text-white"
+                  className={`relative h-full px-3.5 inline-flex items-center gap-1.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                    active ? "text-white font-semibold" : "text-zinc-400 hover:text-zinc-200"
                   }`}
                 >
                   <Icon
@@ -248,17 +253,20 @@ export default function V4VaultTerminalPage() {
                     }`}
                   />
                   <span>{t.label}</span>
+                  {active && (
+                    <span className="absolute bottom-0 inset-x-2 h-[2px] bg-emerald-400 rounded-t" />
+                  )}
                 </button>
               );
             })}
           </nav>
 
-          {/* Right Controls + Auth Sign-In */}
+          {/* Right Controls */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             <button
               type="button"
               onClick={toggleLang}
-              className="rounded-full border border-white/10 bg-[#0B1221] px-2 sm:px-2.5 py-1.5 text-[11px] font-semibold text-zinc-200 hover:border-white/25 transition-colors inline-flex items-center gap-1 whitespace-nowrap"
+              className="rounded-lg border border-white/10 bg-[#0B111E] px-2 sm:px-2.5 py-1.5 text-[11px] font-semibold text-zinc-200 hover:border-white/25 transition-colors inline-flex items-center gap-1 whitespace-nowrap"
             >
               <Globe className="w-3 h-3 text-zinc-400" />
               <span>{isAr ? "EN" : "AR"}</span>
@@ -267,43 +275,34 @@ export default function V4VaultTerminalPage() {
             <button
               type="button"
               onClick={toggleCurrency}
-              className="rounded-full border border-white/10 bg-[#0B1221] px-2 sm:px-2.5 py-1.5 text-[11px] font-semibold tabular-nums text-zinc-200 hover:border-white/25 transition-colors whitespace-nowrap"
+              className="rounded-lg border border-white/10 bg-[#0B111E] px-2 sm:px-2.5 py-1.5 text-[11px] font-semibold tabular-nums text-zinc-200 hover:border-white/25 transition-colors whitespace-nowrap"
             >
               {currency}
             </button>
 
             <button
               type="button"
-              onClick={() => setActiveTab("wallet")}
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/12 px-3 py-1.5 text-xs font-bold text-emerald-300 tabular-nums hover:bg-emerald-500/20 transition-colors whitespace-nowrap"
-            >
-              <Wallet className="w-3.5 h-3.5 text-emerald-400" />
-              <span>{formatPrice(walletBalanceUsd)}</span>
-            </button>
-
-            <button
-              type="button"
               onClick={() => setAuthOpen(true)}
-              className="rounded-full bg-gradient-to-r from-blue-600 to-emerald-500 hover:brightness-110 px-3 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-semibold text-white shadow-[0_4px_18px_rgba(37,99,235,0.35)] inline-flex items-center gap-1.5 transition-all active:scale-95 whitespace-nowrap"
+              className="rounded-lg bg-emerald-500 hover:bg-emerald-400 px-2.5 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-bold text-[#052E1C] inline-flex items-center gap-1.5 transition-colors active:scale-95 whitespace-nowrap"
             >
               {signedInUser ? (
                 <>
                   <UserCheck className="w-3.5 h-3.5" />
-                  <span dir="ltr" className="max-w-[78px] truncate">
+                  <span dir="ltr" className="max-w-[76px] truncate">
                     {signedInUser}
                   </span>
                 </>
               ) : (
                 <>
                   <LogIn className="w-3.5 h-3.5" />
-                  <span>{isAr ? "دخول" : "Sign in"}</span>
+                  <span>{isAr ? "دخول" : "Sign In"}</span>
                 </>
               )}
             </button>
           </div>
         </div>
 
-        {/* Mobile Sub-Strip (Rate + Wallet Balance) */}
+        {/* Mobile Slim Rate & Wallet Sub-Bar */}
         <div className="flex sm:hidden items-center justify-between border-t border-white/[0.06] px-3 py-1.5 text-[10px]">
           <span className="font-mono text-zinc-400 tabular-nums">
             {copy.exchangeLabel}
@@ -319,74 +318,213 @@ export default function V4VaultTerminalPage() {
         </div>
       </header>
 
-      {/* Main Content */}
-      <main className="relative z-10 mx-auto max-w-6xl px-3.5 sm:px-6 pt-5 sm:pt-7 space-y-6">
+      <main className="relative z-10 mx-auto max-w-6xl px-3.5 sm:px-6 pt-5 space-y-5">
         {activeTab === "store" && (
           <>
-            {/* Greeting + Orders Bag Button */}
-            <section className="flex items-end justify-between gap-3">
-              <div className="space-y-1">
-                <p className="text-xs sm:text-sm text-zinc-400">
-                  {signedInUser
-                    ? isAr
-                      ? `أهلاً بك، ${signedInUser}`
-                      : `Welcome back, ${signedInUser}`
-                    : isAr
-                    ? "أهلاً بك في الخزنة،"
-                    : "Hi,"}
-                </p>
-                <h1
-                  className={`text-xl sm:text-3xl font-bold text-white leading-tight ${
-                    isAr ? "" : "font-display tracking-tight"
-                  }`}
-                >
-                  {isAr ? "ماذا نشحن اليوم؟" : "What are we unlocking today?"}
-                </h1>
+            {/* Executive Asymmetric Command Hero */}
+            <section className="grid grid-cols-1 lg:grid-cols-12 gap-3.5">
+              {/* Flagship Interactive Metal Pass Spotlight */}
+              <div
+                onClick={() =>
+                  setModalState({ product: activeHero, outOfStock: false })
+                }
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setModalState({ product: activeHero, outOfStock: false });
+                  }
+                }}
+                className="lg:col-span-8 rounded-2xl border border-white/12 overflow-hidden cursor-pointer flex flex-col justify-between transition-colors hover:border-white/25"
+                style={{ background: activeHeroCfg.foilGradient }}
+              >
+                <div
+                  className="h-[2px] w-full"
+                  style={{ backgroundColor: activeHeroCfg.accentBar }}
+                />
+
+                <div className="p-4 sm:p-6 flex flex-col justify-between gap-5 relative">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-md bg-black/40 border border-white/15 px-2.5 py-1 text-[10px] font-semibold text-white">
+                      <Zap className="w-3 h-3 text-emerald-400" />
+                      <span>
+                        {isAr
+                          ? activeHeroCfg.heroBadgeAr
+                          : activeHeroCfg.heroBadgeEn}
+                      </span>
+                    </span>
+
+                    <div
+                      className="flex items-center gap-1.5"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      <button
+                        type="button"
+                        aria-label="Previous pass"
+                        onClick={() =>
+                          setHeroSlide(
+                            (prev) =>
+                              (prev - 1 + flagshipPasses.length) %
+                              flagshipPasses.length
+                          )
+                        }
+                        className="w-7 h-7 rounded-lg bg-black/35 border border-white/15 flex items-center justify-center text-white/80 hover:text-white"
+                      >
+                        {isAr ? (
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        ) : (
+                          <ChevronLeft className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Next pass"
+                        onClick={() =>
+                          setHeroSlide(
+                            (prev) => (prev + 1) % flagshipPasses.length
+                          )
+                        }
+                        className="w-7 h-7 rounded-lg bg-black/35 border border-white/15 flex items-center justify-center text-white/80 hover:text-white"
+                      >
+                        {isAr ? (
+                          <ChevronLeft className="w-3.5 h-3.5" />
+                        ) : (
+                          <ChevronRight className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-4">
+                    <div className="w-13 h-13 sm:w-15 sm:h-15 rounded-xl bg-white flex items-center justify-center shrink-0">
+                      <V4BrandEmblem productId={activeHero.id} size={32} />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-mono text-[10px] text-white/75 tracking-wider">
+                        {activeHero.brandTag} · {activeHeroCfg.serialCode}
+                      </p>
+                      <h1 className="text-base sm:text-2xl font-bold text-white truncate">
+                        {isAr ? activeHero.nameAr : activeHero.nameEn}
+                      </h1>
+                      <p className="text-xs text-white/80 truncate mt-0.5">
+                        {isAr ? activeHero.subtitleAr : activeHero.subtitleEn}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="pt-3 border-t border-dashed border-white/25 flex items-center justify-between gap-3">
+                    <div className="flex items-baseline gap-2.5">
+                      <span className="font-display text-lg sm:text-2xl font-bold tabular-nums text-white">
+                        {formatPrice(activeHeroPkg.priceUsd)}
+                      </span>
+                      <span
+                        dir={
+                          isAr && /[\u0600-\u06FF]/.test(activeHeroPkg.labelAr)
+                            ? "rtl"
+                            : "ltr"
+                        }
+                        className="text-[11px] text-emerald-300 font-medium inline-block"
+                      >
+                        {isAr ? activeHeroPkg.labelAr : activeHeroPkg.labelEn}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2">
+                      <div className="hidden sm:flex items-center gap-1 me-1">
+                        {flagshipPasses.map((item, idx) => (
+                          <button
+                            key={item.id}
+                            type="button"
+                            aria-label={`Select pass ${idx + 1}`}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              setHeroSlide(idx);
+                            }}
+                            className={`h-1.5 rounded-full transition-all ${
+                              heroSlide === idx
+                                ? "w-5 bg-white"
+                                : "w-1.5 bg-white/35"
+                            }`}
+                          />
+                        ))}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setModalState({ product: activeHero, outOfStock: false });
+                        }}
+                        className="rounded-lg bg-white text-[#090E1C] hover:bg-zinc-100 px-3.5 py-2 text-xs font-bold transition-transform active:scale-95 shrink-0"
+                      >
+                        {copy.quickOrder}
+                      </button>
+                    </div>
+                  </div>
+                </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setActiveTab("orders")}
-                aria-label={copy.ordersTab}
-                className="relative w-11 h-11 rounded-2xl border border-white/10 bg-[#0B1221]/90 hover:border-blue-500/45 flex items-center justify-center transition-colors shrink-0 shadow-lg"
-              >
-                <ShoppingBag className="w-4 h-4 text-zinc-200" />
-                <span className="absolute -top-1.5 -end-1.5 min-w-[20px] h-5 px-1 rounded-full bg-blue-600 text-[10px] font-mono font-bold text-white flex items-center justify-center">
-                  {orders.length}
-                </span>
-              </button>
-            </section>
+              {/* Desktop Command Terminal Quick-Desk */}
+              <div className="hidden lg:flex lg:col-span-4 rounded-2xl border border-white/[0.09] bg-[#0B111E] p-5 flex-col justify-between gap-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <span className="block text-[11px] text-zinc-400">
+                      {isAr ? "رصيد محفظة الخزنة" : "Vault Wallet Balance"}
+                    </span>
+                    <span className="font-display text-2xl font-bold tabular-nums text-white mt-0.5 block">
+                      {formatPrice(walletBalanceUsd)}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("wallet")}
+                    className="rounded-lg border border-emerald-500/35 bg-emerald-500/12 px-3 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/20 transition-colors"
+                  >
+                    {isAr ? "شحن الرصيد" : "Top Up"}
+                  </button>
+                </div>
 
-            {/* 3-Column Store Telemetry Trust Bar */}
-            <section className="grid grid-cols-3 rounded-2xl border border-white/[0.08] bg-[#0B1221]/80 backdrop-blur-xl divide-x divide-white/[0.07] rtl:divide-x-reverse">
-              <div className="p-3 sm:p-4 space-y-0.5">
-                <div className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
-                  <span className="font-display text-sm sm:text-xl font-bold tabular-nums text-white">
-                    42,810+
+                <div className="grid grid-cols-2 gap-2 text-xs">
+                  <div className="rounded-xl border border-white/[0.07] bg-[#060B15] p-3">
+                    <span className="block text-[10px] text-zinc-400">
+                      {isAr ? "طلبات منجزة" : "Orders Filled"}
+                    </span>
+                    <span
+                      dir="ltr"
+                      className="font-display text-sm font-bold tabular-nums text-white mt-0.5 inline-block"
+                    >
+                      42,810+
+                    </span>
+                  </div>
+                  <div className="rounded-xl border border-white/[0.07] bg-[#060B15] p-3">
+                    <span className="block text-[10px] text-zinc-400">
+                      {isAr ? "متوسط التنفيذ" : "Avg. Speed"}
+                    </span>
+                    <span
+                      dir="ltr"
+                      className="font-display text-sm font-bold tabular-nums text-emerald-400 mt-0.5 inline-block"
+                    >
+                      ~8 sec
+                    </span>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between pt-2 border-t border-white/[0.07] text-xs">
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab("orders")}
+                    className="text-zinc-300 hover:text-white font-medium inline-flex items-center gap-1.5"
+                  >
+                    <ReceiptText className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>
+                      {orders.length} {copy.ordersTab}
+                    </span>
+                  </button>
+                  <span className="inline-flex items-center gap-1 text-[11px] text-emerald-400">
+                    <ShieldCheck className="w-3.5 h-3.5" />
+                    {isAr ? "مؤتمت 24/7" : "24/7 Auto"}
                   </span>
                 </div>
-                <p className="text-[10px] sm:text-xs text-zinc-400 truncate">
-                  {isAr ? "طلب منجز" : "Orders delivered"}
-                </p>
-              </div>
-
-              <div className="p-3 sm:p-4 space-y-0.5">
-                <span className="block font-display text-sm sm:text-xl font-bold tabular-nums text-white">
-                  3,950+
-                </span>
-                <p className="text-[10px] sm:text-xs text-zinc-400 truncate">
-                  {isAr ? "عميل موثّق" : "Verified buyers"}
-                </p>
-              </div>
-
-              <div className="p-3 sm:p-4 space-y-0.5">
-                <span className="block font-display text-sm sm:text-xl font-bold tabular-nums text-emerald-400">
-                  24/7
-                </span>
-                <p className="text-[10px] sm:text-xs text-zinc-400 truncate">
-                  {isAr ? "تسليم فوري" : "Instant dispense"}
-                </p>
               </div>
             </section>
 
@@ -400,7 +538,7 @@ export default function V4VaultTerminalPage() {
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder={copy.searchPlaceholder}
-                    className="w-full rounded-xl border border-white/[0.09] bg-[#0B1221]/90 ps-10 pe-4 py-2.5 text-xs sm:text-sm text-white placeholder:text-zinc-500 outline-none focus:border-blue-500/60 transition-colors"
+                    className="w-full rounded-xl border border-white/[0.09] bg-[#0B111E] ps-10 pe-4 py-2.5 text-xs sm:text-sm text-white placeholder:text-zinc-500 outline-none focus:border-emerald-500/60 transition-colors"
                   />
                 </div>
 
@@ -411,7 +549,7 @@ export default function V4VaultTerminalPage() {
                     className={`rounded-xl border px-3 py-2.5 text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${
                       inStockOnly
                         ? "border-emerald-500/45 bg-emerald-500/15 text-emerald-300"
-                        : "border-white/[0.09] bg-[#0B1221]/90 text-zinc-300 hover:border-white/20"
+                        : "border-white/[0.09] bg-[#0B111E] text-zinc-300 hover:border-white/20"
                     }`}
                   >
                     <Check
@@ -425,13 +563,13 @@ export default function V4VaultTerminalPage() {
                   <button
                     type="button"
                     onClick={cycleSort}
-                    className="rounded-xl border border-white/[0.09] bg-[#0B1221]/90 hover:border-white/20 px-3 py-2.5 text-xs font-medium text-zinc-300 inline-flex items-center gap-1.5 transition-colors"
+                    className="rounded-xl border border-white/[0.09] bg-[#0B111E] hover:border-white/20 px-3 py-2.5 text-xs font-medium text-zinc-300 inline-flex items-center gap-1.5 transition-colors"
                   >
                     <ArrowUpDown className="w-3.5 h-3.5 text-zinc-400" />
                     <span className="font-mono text-[11px]">
                       {sortMode === "featured"
                         ? isAr
-                          ? "الافتراضي"
+                          ? "الأبرز"
                           : "Top"
                         : sortMode === "price_asc"
                         ? isAr
@@ -441,7 +579,7 @@ export default function V4VaultTerminalPage() {
                     </span>
                   </button>
 
-                  <div className="inline-flex rounded-xl border border-white/[0.09] bg-[#0B1221]/90 p-0.5">
+                  <div className="inline-flex rounded-xl border border-white/[0.09] bg-[#0B111E] p-0.5">
                     <button
                       type="button"
                       onClick={() => setViewMode("grid")}
@@ -470,7 +608,7 @@ export default function V4VaultTerminalPage() {
                 </div>
               </div>
 
-              {/* Scrollable Category Pills */}
+              {/* Scrollable Category Rail */}
               <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
                 {CATEGORIES.map((cat) => {
                   const active = selectedCategory === cat.id;
@@ -484,17 +622,17 @@ export default function V4VaultTerminalPage() {
                       key={cat.id}
                       type="button"
                       onClick={() => setSelectedCategory(cat.id)}
-                      className={`shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium inline-flex items-center gap-2 transition-all ${
+                      className={`shrink-0 rounded-xl border px-3.5 py-2 text-xs font-medium inline-flex items-center gap-2 transition-colors ${
                         active
-                          ? "border-blue-500 bg-blue-600 text-white shadow-[0_4px_14px_rgba(37,99,235,0.35)] font-semibold"
-                          : "border-white/[0.08] bg-[#0B1221]/90 text-zinc-300 hover:border-white/25"
+                          ? "border-emerald-500 bg-emerald-500 text-[#052E1C] font-bold"
+                          : "border-white/[0.08] bg-[#0B111E] text-zinc-300 hover:border-white/25"
                       }`}
                     >
                       <span>{isAr ? cat.labelAr : cat.labelEn}</span>
                       <span
-                        className={`rounded-full px-1.5 py-0.5 text-[10px] font-mono tabular-nums ${
+                        className={`rounded-md px-1.5 py-0.5 text-[10px] font-mono tabular-nums ${
                           active
-                            ? "bg-white/20 text-white"
+                            ? "bg-black/15 text-[#052E1C]"
                             : "bg-white/[0.06] text-zinc-400"
                         }`}
                       >
@@ -506,182 +644,9 @@ export default function V4VaultTerminalPage() {
               </div>
             </section>
 
-            {/* Hero Notched "Vault Keycard" Carousel */}
-            <section className="space-y-3">
-              <motion.div
-                key={activeHero.id}
-                initial={{ opacity: 0.7, y: 6 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.2 }}
-                onClick={() =>
-                  setModalState({ product: activeHero, outOfStock: false })
-                }
-                className="relative rounded-3xl border border-white/12 overflow-hidden cursor-pointer shadow-[0_20px_50px_rgba(0,0,0,0.45)] grid grid-cols-1 md:grid-cols-12"
-              >
-                {/* Left / Main Vibrant Collectible Zone */}
-                <div
-                  className="md:col-span-8 p-5 sm:p-7 relative overflow-hidden flex flex-col justify-between gap-5"
-                  style={{ background: activeHeroCfg.gradient }}
-                >
-                  <div className="absolute inset-0 v4-card-dots opacity-50 pointer-events-none" />
-
-                  {/* Blueprint precision crosshairs & arcs */}
-                  <svg
-                    className="absolute inset-0 w-full h-full pointer-events-none opacity-25"
-                    viewBox="0 0 600 260"
-                    fill="none"
-                    preserveAspectRatio="none"
-                  >
-                    <path
-                      d="M -20 220 Q 240 160 620 40"
-                      stroke="#FFFFFF"
-                      strokeWidth="1.5"
-                      strokeDasharray="6 6"
-                    />
-                    <circle
-                      cx="500"
-                      cy="60"
-                      r="90"
-                      stroke="#FFFFFF"
-                      strokeWidth="1"
-                      strokeDasharray="4 5"
-                    />
-                  </svg>
-
-                  <div className="relative z-10 flex items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-black/35 backdrop-blur-md px-3 py-1 text-[10px] font-semibold text-white">
-                      <Sparkles className="w-3 h-3 text-emerald-300" />
-                      <span>
-                        {isAr
-                          ? activeHeroCfg.heroBadgeAr
-                          : activeHeroCfg.heroBadgeEn}
-                      </span>
-                    </span>
-                    <span
-                      dir="ltr"
-                      className="font-mono text-[10px] text-white/75"
-                    >
-                      VAULT-0{heroSlide + 1} · LIVE
-                    </span>
-                  </div>
-
-                  <div className="relative z-10 flex items-center gap-4">
-                    <div className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white flex items-center justify-center shadow-xl shrink-0">
-                      <V4BrandEmblem productId={activeHero.id} size={34} />
-                    </div>
-                    <div className="min-w-0">
-                      <h2 className="text-lg sm:text-2xl font-bold text-white truncate">
-                        {isAr ? activeHero.nameAr : activeHero.nameEn}
-                      </h2>
-                      <p className="text-xs sm:text-sm text-white/80 mt-0.5 truncate">
-                        {isAr ? activeHero.subtitleAr : activeHero.subtitleEn}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="relative z-10 flex items-center flex-wrap gap-3 text-[11px] font-medium text-white/90">
-                    <span className="inline-flex items-center gap-1.5">
-                      <Zap className="w-3.5 h-3.5 text-emerald-300" />
-                      {isAr
-                        ? activeHero.deliverySpeedAr
-                        : activeHero.deliverySpeedEn}
-                    </span>
-                    <span className="text-white/40">•</span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-300" />
-                      {isAr ? "ضمان استبدال 100%" : "100% Replacement Guarantee"}
-                    </span>
-                  </div>
-                </div>
-
-                {/* Right / End Notched Stub */}
-                <div className="md:col-span-4 relative bg-[#080E1C] p-5 sm:p-6 flex md:flex-col items-center md:items-start justify-between gap-4 border-t md:border-t-0 md:border-s border-dashed border-white/20">
-                  {/* Top & Bottom Semicircular Tear Notches on Desktop */}
-                  <span className="hidden md:block absolute -top-3 -start-3 w-6 h-6 rounded-full bg-[#04070E]" />
-                  <span className="hidden md:block absolute -bottom-3 -start-3 w-6 h-6 rounded-full bg-[#04070E]" />
-
-                  <div className="space-y-1">
-                    <span className="block text-[11px] text-zinc-400">
-                      {isAr ? "السعر" : "Price"}
-                    </span>
-                    <span className="block font-display text-xl sm:text-3xl font-bold tabular-nums text-white">
-                      {formatPrice(activeHeroPkg.priceUsd)}
-                    </span>
-                    <span className="block text-[11px] text-emerald-400 font-medium">
-                      {isAr ? activeHeroPkg.labelAr : activeHeroPkg.labelEn}
-                    </span>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setModalState({ product: activeHero, outOfStock: false });
-                    }}
-                    className="rounded-full bg-gradient-to-r from-blue-600 to-emerald-500 hover:brightness-110 px-5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-[0_6px_20px_rgba(37,99,235,0.35)] transition-all active:scale-95 shrink-0"
-                  >
-                    {copy.quickOrder}
-                  </button>
-                </div>
-              </motion.div>
-
-              {/* Carousel Controls + Pill Dots */}
-              <div className="flex items-center justify-between px-1">
-                <div className="flex items-center gap-1.5">
-                  {heroPasses.map((item, idx) => (
-                    <button
-                      key={item.id}
-                      type="button"
-                      aria-label={`Slide ${idx + 1}`}
-                      onClick={() => setHeroSlide(idx)}
-                      className={`h-2 rounded-full transition-all ${
-                        heroSlide === idx
-                          ? "w-7 bg-blue-500"
-                          : "w-2 bg-white/20 hover:bg-white/35"
-                      }`}
-                    />
-                  ))}
-                </div>
-
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    aria-label="Previous slide"
-                    onClick={() =>
-                      setHeroSlide(
-                        (prev) =>
-                          (prev - 1 + heroPasses.length) % heroPasses.length
-                      )
-                    }
-                    className="w-8 h-8 rounded-full border border-white/10 bg-[#0B1221] hover:border-white/25 flex items-center justify-center text-zinc-300"
-                  >
-                    {isAr ? (
-                      <ChevronRight className="w-4 h-4" />
-                    ) : (
-                      <ChevronLeft className="w-4 h-4" />
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Next slide"
-                    onClick={() =>
-                      setHeroSlide((prev) => (prev + 1) % heroPasses.length)
-                    }
-                    className="w-8 h-8 rounded-full border border-white/10 bg-[#0B1221] hover:border-white/25 flex items-center justify-center text-zinc-300"
-                  >
-                    {isAr ? (
-                      <ChevronLeft className="w-4 h-4" />
-                    ) : (
-                      <ChevronRight className="w-4 h-4" />
-                    )}
-                  </button>
-                </div>
-              </div>
-            </section>
-
-            {/* Product Grid or List View */}
+            {/* 60FPS Metal Pass Product Grid or List */}
             {displayedProducts.length === 0 ? (
-              <div className="rounded-3xl border border-white/[0.08] bg-[#0B1221]/90 p-12 text-center space-y-3">
+              <div className="rounded-2xl border border-white/[0.08] bg-[#0B111E] p-12 text-center space-y-3">
                 <Package className="w-8 h-8 text-zinc-500 mx-auto" />
                 <h3 className="text-sm font-semibold">{copy.noResultsTitle}</h3>
                 <p className="text-xs text-zinc-400">{copy.noResultsBody}</p>
@@ -692,13 +657,13 @@ export default function V4VaultTerminalPage() {
                     setSearchQuery("");
                     setInStockOnly(false);
                   }}
-                  className="rounded-full bg-blue-600 px-5 py-2 text-xs font-semibold text-white"
+                  className="rounded-xl bg-emerald-500 px-5 py-2 text-xs font-bold text-[#052E1C]"
                 >
                   {copy.resetFilters}
                 </button>
               </div>
             ) : viewMode === "grid" ? (
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4">
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 [contain:layout_style]">
                 {displayedProducts.map((product) => {
                   const defaultPkg =
                     product.packages.find(
@@ -720,7 +685,7 @@ export default function V4VaultTerminalPage() {
                 })}
               </div>
             ) : (
-              <div className="space-y-2.5">
+              <div className="space-y-2.5 [contain:layout_style]">
                 {displayedProducts.map((product) => {
                   const defaultPkg =
                     product.packages.find(
@@ -751,9 +716,9 @@ export default function V4VaultTerminalPage() {
         {activeTab === "api" && <V1ApiView />}
       </main>
 
-      {/* Mobile Floating Frosted-Glass Dock */}
-      <nav className="fixed bottom-3 inset-x-3 z-30 md:hidden rounded-2xl border border-white/12 bg-[#0B1221]/88 backdrop-blur-xl px-1.5 py-1.5 shadow-[0_14px_40px_rgba(0,0,0,0.55)]">
-        <div className="grid grid-cols-5 gap-1">
+      {/* Lightweight 60fps Edge-to-Edge Mobile Navigation Dock */}
+      <nav className="fixed bottom-0 inset-x-0 z-30 md:hidden border-t border-white/10 bg-[#070B15]/96">
+        <div className="grid grid-cols-5 h-16">
           {navTabs.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
@@ -762,12 +727,13 @@ export default function V4VaultTerminalPage() {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-[10px] font-medium transition-all ${
-                  active
-                    ? "bg-white/[0.12] text-white font-semibold shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]"
-                    : "text-zinc-400 hover:text-zinc-200"
+                className={`relative flex flex-col items-center justify-center gap-1 text-[10px] font-medium transition-colors ${
+                  active ? "text-white font-semibold" : "text-zinc-500"
                 }`}
               >
+                {active && (
+                  <span className="absolute top-0 inset-x-3 h-0.5 bg-emerald-400 rounded-b" />
+                )}
                 <Icon
                   className={`w-4 h-4 ${active ? "text-emerald-400" : ""}`}
                 />
@@ -778,7 +744,6 @@ export default function V4VaultTerminalPage() {
         </div>
       </nav>
 
-      {/* Product Detail & Quick-Order Modal */}
       <V4ProductModal
         product={modalState?.product ?? null}
         outOfStock={modalState?.outOfStock ?? false}
@@ -787,7 +752,6 @@ export default function V4VaultTerminalPage() {
         onOpenAuth={() => setAuthOpen(true)}
       />
 
-      {/* High-Contrast Sign-In / Create Pass Experience */}
       <V4AuthOverlay
         open={authOpen}
         onClose={() => setAuthOpen(false)}
