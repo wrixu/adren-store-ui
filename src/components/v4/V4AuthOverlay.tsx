@@ -175,7 +175,11 @@ export function V4AuthOverlay({
           <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
             {/* Hero Copy Side */}
             <div className="lg:col-span-6 space-y-4 text-white text-center lg:text-start">
-              <div className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 backdrop-blur-md px-3.5 py-1 text-[11px] font-mono tracking-wider uppercase">
+              <div
+                className={`inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 backdrop-blur-md px-3.5 py-1 text-[11px] ${
+                  isAr ? "font-medium" : "font-mono tracking-wider uppercase"
+                }`}
+              >
                 <ShieldCheck className="w-3.5 h-3.5 text-emerald-300" />
                 <span>{isAr ? "بوابة الخزنة المشفّرة" : "VAULT PASS · ENCRYPTED"}</span>
               </div>
