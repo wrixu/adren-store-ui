@@ -45,7 +45,7 @@ export function WalletView({ variant }: { variant: ThemeVersion }) {
 
   const cardClass =
     variant === "v4"
-      ? "bg-[#0B1221]/90 border-white/[0.09] backdrop-blur-xl"
+      ? "bg-[#0B0B0F] border-white/[0.09]"
       : variant === "v1"
       ? "bg-[#121821] border-[#1F2937]"
       : variant === "v2"
@@ -54,7 +54,7 @@ export function WalletView({ variant }: { variant: ThemeVersion }) {
 
   const subCardClass =
     variant === "v4"
-      ? "bg-[#060B16] border-white/[0.08]"
+      ? "bg-[#050507] border-white/[0.08]"
       : variant === "v1"
       ? "bg-[#0A0E14] border-[#1F2937]"
       : variant === "v2"
@@ -63,7 +63,7 @@ export function WalletView({ variant }: { variant: ThemeVersion }) {
 
   const ctaClass =
     variant === "v4"
-      ? "bg-gradient-to-r from-blue-600 to-emerald-500 hover:brightness-110 text-white shadow-[0_6px_20px_rgba(37,99,235,0.28)]"
+      ? "bg-white hover:bg-emerald-400 text-[#050507]"
       : variant === "v1"
       ? "bg-emerald-500 hover:bg-emerald-400 text-[#052E1C]"
       : variant === "v2"
@@ -72,7 +72,7 @@ export function WalletView({ variant }: { variant: ThemeVersion }) {
 
   const activePillClass =
     variant === "v4"
-      ? "border-blue-500 bg-blue-500/15 text-blue-200"
+      ? "border-white bg-white/10 text-white"
       : variant === "v1"
       ? "border-emerald-500 bg-emerald-500/12 text-emerald-300"
       : variant === "v2"

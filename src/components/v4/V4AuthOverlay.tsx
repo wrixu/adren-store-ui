@@ -11,12 +11,12 @@ import {
   KeyRound,
   Lock,
   Mail,
-  Send,
   ShieldCheck,
   Zap,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import { AdrenLogo } from "@/components/AdrenLogo";
+import { BRAND_SVG_PATHS } from "./brandPaths";
 
 interface V4AuthOverlayProps {
   open: boolean;
@@ -76,7 +76,7 @@ export function V4AuthOverlay({
       onAuthenticated(handle);
       setSubmittedNote(null);
       onClose();
-    }, 750);
+    }, 700);
   };
 
   const handleQuickProvider = (provider: string) => {
@@ -87,7 +87,7 @@ export function V4AuthOverlay({
       onAuthenticated(`@adren_${provider.toLowerCase()}`);
       setSubmittedNote(null);
       onClose();
-    }, 550);
+    }, 500);
   };
 
   return (
@@ -95,25 +95,25 @@ export function V4AuthOverlay({
       role="dialog"
       aria-modal="true"
       dir={isAr ? "rtl" : "ltr"}
-      className="fixed inset-0 z-50 overflow-y-auto bg-[#050B16]"
+      className="fixed inset-0 z-50 overflow-y-auto bg-[#050507]"
     >
       <div className="min-h-dvh grid grid-cols-1 lg:grid-cols-12">
-        {/* Left / Top Brand Vault Showcase */}
-        <div
-          className="lg:col-span-6 relative p-5 sm:p-8 lg:p-12 flex flex-col justify-between gap-6 text-white overflow-hidden"
-          style={{
-            background:
-              "linear-gradient(145deg, #042F2E 0%, #0C366B 55%, #061124 100%)",
-          }}
-        >
-          <div className="absolute inset-0 v4-card-dots opacity-35 pointer-events-none" />
+        {/* Obsidian Black Showcase Side */}
+        <div className="lg:col-span-6 relative p-5 sm:p-8 lg:p-12 flex flex-col justify-between gap-6 text-white bg-[#050507] overflow-hidden">
+          <div
+            className="absolute inset-0 pointer-events-none"
+            style={{
+              background:
+                "radial-gradient(ellipse 80% 60% at 35% 10%, rgba(16,185,129,0.16), transparent 65%), radial-gradient(circle at 80% 90%, rgba(255,255,255,0.06), transparent 50%)",
+            }}
+          />
 
-          {/* Top Navigation Bar inside Showcase */}
+          {/* Top Navigation Bar */}
           <div className="relative z-10 flex items-center justify-between gap-3">
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-black/25 px-3.5 py-2 text-xs font-semibold text-white hover:bg-black/40 transition-colors"
+              className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/[0.04] px-3.5 py-2 text-xs font-semibold text-white hover:bg-white/[0.1] transition-colors"
             >
               <BackArrow className="w-3.5 h-3.5" />
               <span>{isAr ? "العودة للمتجر" : "Back to Store"}</span>
@@ -122,24 +122,24 @@ export function V4AuthOverlay({
             <button
               type="button"
               onClick={toggleLang}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-white/20 bg-black/25 px-3 py-2 text-xs font-semibold text-white hover:bg-black/40 transition-colors"
+              className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.04] px-3 py-2 text-xs font-semibold text-white hover:bg-white/[0.1] transition-colors"
             >
               <Globe className="w-3.5 h-3.5" />
               <span>{isAr ? "EN" : "عربي"}</span>
             </button>
           </div>
 
-          {/* Interactive Metallic Hardware Vault Pass Preview */}
+          {/* Interactive Obsidian Black Member Pass */}
           <div className="relative z-10 max-w-md mx-auto lg:mx-0 w-full space-y-5 my-auto py-2">
             <div className="space-y-2">
               <div
-                className={`inline-flex items-center gap-2 rounded-lg border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-1 text-[11px] text-emerald-300 ${
+                className={`inline-flex items-center gap-2 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-[11px] text-emerald-300 ${
                   isAr ? "font-medium" : "font-mono uppercase tracking-wider"
                 }`}
               >
                 <ShieldCheck className="w-3.5 h-3.5" />
                 <span>
-                  {isAr ? "بوابة الخزنة الموحّدة" : "ADREN VAULT ACCESS"}
+                  {isAr ? "خزنة أدرين السوداء" : "ADREN BLACK VAULT"}
                 </span>
               </div>
               <h1
@@ -148,44 +148,52 @@ export function V4AuthOverlay({
                 }`}
               >
                 {isAr
-                  ? "محفظة واحدة. شحن فوري خلال ثوانٍ."
-                  : "One Vault. Instant Top-Up Execution."}
+                  ? "محفظة واحدة. وصول فوري لكل بطاقاتك."
+                  : "One Obsidian Vault. Instant Keys."}
               </h1>
-              <p className="hidden sm:block text-xs sm:text-sm text-slate-300 leading-relaxed">
+              <p className="hidden sm:block text-xs sm:text-sm text-zinc-400 leading-relaxed">
                 {isAr
-                  ? "اربط حسابك لمتابعة الطلبات، استخدام رصيد المحفظة، والمزامنة المباشرة مع بوت تيليجرام أدرين."
-                  : "Sync your wallet balance, digital keys, and instant orders seamlessly between web and Telegram."}
+                  ? "مزامنة مباشرة للرصيد والطلبات بين متجر الويب وبوت تيليجرام أدرين."
+                  : "Seamless wallet balance and order sync across web and ADREN Telegram bot."}
               </p>
             </div>
 
-            {/* Physical Metal Keycard Preview */}
+            {/* Matte Black Noir Card */}
             <div
-              className="rounded-2xl border border-white/20 p-5 space-y-5 shadow-[0_18px_40px_rgba(0,0,0,0.38)]"
+              className="rounded-2xl border border-white/15 p-5 space-y-5 relative overflow-hidden"
               style={{
                 background:
-                  "linear-gradient(135deg, rgba(15,23,42,0.92) 0%, rgba(6,78,59,0.88) 100%)",
+                  "linear-gradient(145deg, #16161C 0%, #0A0A0D 55%, #050507 100%)",
               }}
             >
+              <div
+                className="absolute top-0 inset-x-0 h-[1.5px]"
+                style={{
+                  background:
+                    "linear-gradient(90deg, transparent, #10B981, transparent)",
+                }}
+              />
+
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
-                  <AdrenLogo variant="v4" size={28} />
+                  <AdrenLogo variant="v2" size={28} />
                   <span
                     dir="ltr"
                     className="font-display text-xs font-bold tracking-tight text-white"
                   >
-                    ADREN METAL PASS
+                    ADREN NOIR PASS
                   </span>
                 </div>
-                <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/20 border border-emerald-400/30 px-2 py-0.5 text-[10px] font-mono text-emerald-300">
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 border border-emerald-500/30 px-2.5 py-0.5 text-[10px] font-mono text-emerald-300">
                   <Zap className="w-3 h-3" />
-                  ACTIVE
+                  LIVE
                 </span>
               </div>
 
               <div className="flex items-end justify-between gap-3">
                 <div>
-                  <span className="block text-[10px] text-slate-400">
-                    {isAr ? "معرّف الخزنة" : "VAULT HOLDER"}
+                  <span className="block text-[10px] text-zinc-500">
+                    {isAr ? "المعرّف" : "HOLDER"}
                   </span>
                   <span
                     dir="ltr"
@@ -196,58 +204,60 @@ export function V4AuthOverlay({
                 </div>
 
                 <div className="text-end">
-                  <span className="block text-[10px] text-slate-400">
-                    {isAr ? "الرصيد التجريبي" : "DEMO BALANCE"}
+                  <span className="block text-[10px] text-zinc-500">
+                    {isAr ? "الرصيد" : "BALANCE"}
                   </span>
-                  <span className="font-display text-base font-bold tabular-nums text-emerald-300">
+                  <span className="font-display text-base font-bold tabular-nums text-emerald-400">
                     {formatPrice(walletBalanceUsd)}
                   </span>
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-white/10 flex items-center justify-between text-[10px] font-mono text-slate-400">
-                <span>ID · ADR-8840-SYR</span>
-                <span>24/7 AUTO ENGINE</span>
+              <div className="pt-3 border-t border-white/[0.08] flex items-center justify-between text-[10px] font-mono text-zinc-500">
+                <span>ADR · 8840 · BLACK</span>
+                <span>AUTO DISPATCH</span>
               </div>
             </div>
           </div>
 
-          <div className="relative z-10 hidden lg:flex items-center justify-between text-[11px] text-slate-400 border-t border-white/10 pt-4">
+          <div className="relative z-10 hidden lg:flex items-center justify-between text-[11px] text-zinc-500 border-t border-white/[0.08] pt-4">
             <span>
               {isAr ? (
                 <>
-                  تشفير جلسات <span dir="ltr" className="inline-block">256-bit</span>
+                  تشفير جلسات{" "}
+                  <span dir="ltr" className="inline-block">
+                    256-bit
+                  </span>
                 </>
               ) : (
                 "256-bit Encrypted Session"
               )}
             </span>
-            <span className="font-mono">SLA 99.98%</span>
+            <span className="font-mono">99.98% UPTIME</span>
           </div>
         </div>
 
-        {/* Right / Bottom Crisp White Auth Surface */}
-        <div className="lg:col-span-6 bg-white text-[#090E1C] rounded-t-3xl lg:rounded-none -mt-4 lg:mt-0 relative z-20 flex items-center justify-center p-6 sm:p-10">
+        {/* Crisp Pure White Auth Panel */}
+        <div className="lg:col-span-6 bg-white text-[#09090B] rounded-t-3xl lg:rounded-none -mt-4 lg:mt-0 relative z-20 flex items-center justify-center p-6 sm:p-10">
           <div className="w-full max-w-md space-y-6">
             <div className="space-y-1">
-              <h2 className="text-xl sm:text-2xl font-bold text-[#090E1C]">
+              <h2 className="text-xl sm:text-2xl font-bold text-[#09090B]">
                 {mode === "signin"
                   ? isAr
-                    ? "تسجيل الدخول للخزنة"
+                    ? "تسجيل الدخول"
                     : "Sign in to ADREN"
                   : isAr
-                  ? "إنشاء حساب موثّق"
+                  ? "إنشاء حساب جديد"
                   : "Create Vault Account"}
               </h2>
-              <p className="text-xs sm:text-sm text-slate-500">
+              <p className="text-xs sm:text-sm text-zinc-500">
                 {isAr
                   ? "ادخل عبر رمز تيليجرام الفوري أو البريد الإلكتروني."
-                  : "Continue via instant Telegram Bot OTP or your email credentials."}
+                  : "Continue via instant Telegram OTP or email credentials."}
               </p>
             </div>
 
-            {/* Segmented Mode Tabs */}
-            <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1 gap-1">
+            <div className="grid grid-cols-2 rounded-xl bg-zinc-100 p-1 gap-1">
               <button
                 type="button"
                 onClick={() => {
@@ -256,8 +266,8 @@ export function V4AuthOverlay({
                 }}
                 className={`rounded-lg py-2.5 text-xs font-semibold transition-colors ${
                   mode === "signin"
-                    ? "bg-white text-[#090E1C] shadow-sm"
-                    : "text-slate-500 hover:text-slate-800"
+                    ? "bg-white text-[#09090B] shadow-sm"
+                    : "text-zinc-500 hover:text-zinc-800"
                 }`}
               >
                 {isAr ? "تسجيل الدخول" : "Sign In"}
@@ -270,8 +280,8 @@ export function V4AuthOverlay({
                 }}
                 className={`rounded-lg py-2.5 text-xs font-semibold transition-colors ${
                   mode === "create"
-                    ? "bg-white text-[#090E1C] shadow-sm"
-                    : "text-slate-500 hover:text-slate-800"
+                    ? "bg-white text-[#09090B] shadow-sm"
+                    : "text-zinc-500 hover:text-zinc-800"
                 }`}
               >
                 {isAr ? "حساب جديد" : "Create Account"}
@@ -281,7 +291,7 @@ export function V4AuthOverlay({
             <form onSubmit={handleSubmit} className="space-y-4">
               {mode === "create" && (
                 <div className="space-y-1">
-                  <label className="block text-xs font-semibold text-slate-700">
+                  <label className="block text-xs font-semibold text-zinc-700">
                     {isAr ? "الاسم الكامل" : "Full Name"}
                   </label>
                   <input
@@ -289,49 +299,49 @@ export function V4AuthOverlay({
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     placeholder={isAr ? "مثال: كاظم الأحمد" : "e.g. Kazem Ahmad"}
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-[#090E1C] outline-none focus:border-blue-600 focus:bg-white transition-colors"
+                    className="w-full rounded-xl border border-zinc-200 bg-zinc-50 px-3.5 py-2.5 text-sm text-[#09090B] outline-none focus:border-zinc-900 focus:bg-white transition-colors"
                   />
                 </div>
               )}
 
               <div className="space-y-1">
-                <label className="block text-xs font-semibold text-slate-700">
+                <label className="block text-xs font-semibold text-zinc-700">
                   {isAr
                     ? "البريد الإلكتروني أو معرّف تيليجرام"
                     : "Email or Telegram @Handle"}
                 </label>
                 <div className="relative">
-                  <Mail className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3.5" />
+                  <Mail className="w-4 h-4 text-zinc-400 absolute top-1/2 -translate-y-1/2 start-3.5" />
                   <input
                     type="text"
                     dir="ltr"
                     value={identifier}
                     onChange={(e) => setIdentifier(e.target.value)}
                     placeholder="you@adren.store or @username"
-                    className="w-full rounded-xl border border-slate-200 bg-slate-50 ps-10 pe-3.5 py-2.5 text-sm text-[#090E1C] outline-none focus:border-blue-600 focus:bg-white transition-colors"
+                    className="w-full rounded-xl border border-zinc-200 bg-zinc-50 ps-10 pe-3.5 py-2.5 text-sm text-[#09090B] outline-none focus:border-zinc-900 focus:bg-white transition-colors"
                   />
                 </div>
               </div>
 
               {(mode === "create" || authMethod === "password") && (
                 <div className="space-y-1">
-                  <label className="block text-xs font-semibold text-slate-700">
+                  <label className="block text-xs font-semibold text-zinc-700">
                     {isAr ? "كلمة المرور" : "Password"}
                   </label>
                   <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-400 absolute top-1/2 -translate-y-1/2 start-3.5" />
+                    <Lock className="w-4 h-4 text-zinc-400 absolute top-1/2 -translate-y-1/2 start-3.5" />
                     <input
                       type={showPassword ? "text" : "password"}
                       dir="ltr"
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="••••••••"
-                      className="w-full rounded-xl border border-slate-200 bg-slate-50 ps-10 pe-10 py-2.5 text-sm text-[#090E1C] outline-none focus:border-blue-600 focus:bg-white transition-colors"
+                      className="w-full rounded-xl border border-zinc-200 bg-zinc-50 ps-10 pe-10 py-2.5 text-sm text-[#09090B] outline-none focus:border-zinc-900 focus:bg-white transition-colors"
                     />
                     <button
                       type="button"
                       onClick={() => setShowPassword((prev) => !prev)}
-                      className="absolute top-1/2 -translate-y-1/2 end-3 text-slate-400 hover:text-slate-700"
+                      className="absolute top-1/2 -translate-y-1/2 end-3 text-zinc-400 hover:text-zinc-700"
                     >
                       {showPassword ? (
                         <EyeOff className="w-4 h-4" />
@@ -352,7 +362,7 @@ export function V4AuthOverlay({
 
               <button
                 type="submit"
-                className="w-full rounded-xl bg-[#090E1C] hover:bg-[#131C36] text-white py-3 px-4 text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-transform active:scale-[0.98]"
+                className="w-full rounded-xl bg-[#09090B] hover:bg-zinc-800 text-white py-3 px-4 text-xs sm:text-sm font-semibold inline-flex items-center justify-center gap-2 transition-transform active:scale-[0.98]"
               >
                 {mode === "signin" && authMethod === "telegram_otp" ? (
                   <>
@@ -370,10 +380,10 @@ export function V4AuthOverlay({
                       {mode === "create"
                         ? isAr
                           ? "تفعيل البطاقة والمتابعة"
-                          : "Activate Vault Account"
+                          : "Activate Account"
                         : isAr
                         ? "دخول آمن"
-                        : "Unlock Vault"}
+                        : "Sign In"}
                     </span>
                   </>
                 )}
@@ -387,7 +397,7 @@ export function V4AuthOverlay({
                       prev === "telegram_otp" ? "password" : "telegram_otp"
                     )
                   }
-                  className="w-full text-center text-xs font-medium text-slate-500 hover:text-blue-600 transition-colors"
+                  className="w-full text-center text-xs font-medium text-zinc-500 hover:text-zinc-900 transition-colors"
                 >
                   {authMethod === "telegram_otp"
                     ? isAr
@@ -400,28 +410,30 @@ export function V4AuthOverlay({
               )}
             </form>
 
-            {/* Quick Auth Providers */}
-            <div className="pt-4 border-t border-slate-100 space-y-3">
-              <p className="text-center text-[11px] font-medium text-slate-400">
+            {/* Official Telegram & Google Icons */}
+            <div className="pt-4 border-t border-zinc-100 space-y-3">
+              <p className="text-center text-[11px] font-medium text-zinc-400">
                 {isAr ? "ربط سريع بضغطة واحدة" : "One-tap quick access"}
               </p>
               <div className="grid grid-cols-2 gap-2.5">
                 <button
                   type="button"
                   onClick={() => handleQuickProvider("Telegram")}
-                  className="rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 py-2.5 px-3 text-xs font-semibold text-[#090E1C] inline-flex items-center justify-center gap-2 transition-colors"
+                  className="rounded-xl border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 py-2.5 px-3 text-xs font-semibold text-[#09090B] inline-flex items-center justify-center gap-2 transition-colors"
                 >
-                  <Send className="w-3.5 h-3.5 text-[#229ED9]" />
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="#26A5E4">
+                    <path d={BRAND_SVG_PATHS.telegram} />
+                  </svg>
                   <span>Telegram</span>
                 </button>
                 <button
                   type="button"
                   onClick={() => handleQuickProvider("Google")}
-                  className="rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 py-2.5 px-3 text-xs font-semibold text-[#090E1C] inline-flex items-center justify-center gap-2 transition-colors"
+                  className="rounded-xl border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 py-2.5 px-3 text-xs font-semibold text-[#09090B] inline-flex items-center justify-center gap-2 transition-colors"
                 >
-                  <span className="w-4 h-4 rounded-full bg-white border border-slate-200 text-[10px] font-bold flex items-center justify-center text-blue-600">
-                    G
-                  </span>
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="#4285F4">
+                    <path d={BRAND_SVG_PATHS.google} />
+                  </svg>
                   <span>Google</span>
                 </button>
               </div>

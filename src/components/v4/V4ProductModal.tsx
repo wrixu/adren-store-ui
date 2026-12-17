@@ -19,7 +19,7 @@ import { OrderRecord, PaymentMethodId, Product } from "@/types/store";
 import { PAYMENT_METHODS } from "@/data/mockData";
 import { UI_COPY } from "@/data/translations";
 import { useStore } from "@/context/StoreContext";
-import { V4MetalPassFace } from "./V4BrandArtwork";
+import { V4ObsidianStage } from "./V4BrandArtwork";
 
 interface V4ProductModalProps {
   product: Product | null;
@@ -188,16 +188,12 @@ function V4ProductModalInner({
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
       dir={isAr ? "rtl" : "ltr"}
     >
-      {/* Fast solid-alpha backdrop (zero expensive mobile blur) */}
-      <div
-        onClick={onClose}
-        className="fixed inset-0 bg-black/80 transition-opacity"
-      />
+      <div onClick={onClose} className="fixed inset-0 bg-black/80" />
 
       <div
         role="dialog"
         aria-modal="true"
-        className="relative z-10 w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl border border-white/12 bg-[#09101E] text-white max-h-[92dvh] overflow-y-auto shadow-2xl"
+        className="relative z-10 w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl border border-white/12 bg-[#0B0B0F] text-white max-h-[92dvh] overflow-y-auto shadow-2xl"
       >
         <div className="flex justify-center pt-2.5 sm:hidden">
           <div className="h-1 w-10 rounded-full bg-white/20" />
@@ -244,7 +240,7 @@ function V4ProductModalInner({
             </div>
 
             {placedOrder.voucherCode && (
-              <div className="rounded-2xl border border-white/10 bg-[#050A14] p-4 space-y-2">
+              <div className="rounded-2xl border border-white/10 bg-[#050507] p-4 space-y-2">
                 <p className="text-[11px] text-zinc-400">{copy.digitalCodeLabel}</p>
                 <div className="flex items-center justify-between gap-2">
                   <code
@@ -281,7 +277,7 @@ function V4ProductModalInner({
                   onClose();
                   onGoToOrders();
                 }}
-                className="rounded-xl bg-emerald-500 hover:bg-emerald-400 py-3 px-4 text-xs sm:text-sm font-bold text-[#052E1C] transition-colors"
+                className="rounded-xl bg-white hover:bg-zinc-200 py-3 px-4 text-xs sm:text-sm font-bold text-[#050507] transition-colors"
               >
                 {copy.viewOrders}
               </button>
@@ -296,8 +292,8 @@ function V4ProductModalInner({
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="p-5 space-y-4">
-            {/* Live-Updating Metal Pass Card Showcase */}
-            <V4MetalPassFace
+            {/* Live-Updating Obsidian Spotlight Stage */}
+            <V4ObsidianStage
               product={product}
               lang={lang}
               outOfStock={outOfStock}
@@ -309,12 +305,12 @@ function V4ProductModalInner({
             {/* Status Pills */}
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="inline-flex items-center gap-1.5 rounded-lg border border-blue-500/30 bg-blue-500/12 px-2.5 py-1 text-[11px] font-semibold text-blue-300">
-                  <Zap className="w-3.5 h-3.5 text-blue-400" />
+                <span className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.05] px-2.5 py-1 text-[11px] font-semibold text-zinc-200">
+                  <Zap className="w-3.5 h-3.5 text-emerald-400" />
                   <span>{isAr ? "تسليم فوري آلي" : "Instant delivery"}</span>
                 </span>
                 <span
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-semibold tabular-nums ${
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold tabular-nums ${
                     outOfStock
                       ? "border-rose-500/30 bg-rose-500/12 text-rose-300"
                       : "border-emerald-500/30 bg-emerald-500/12 text-emerald-300"
@@ -334,7 +330,7 @@ function V4ProductModalInner({
               <button
                 type="button"
                 onClick={handleShare}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/10 px-2.5 py-1 text-[11px] font-medium text-zinc-300 transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-white/[0.04] hover:bg-white/10 px-2.5 py-1 text-[11px] font-medium text-zinc-300 transition-colors"
               >
                 {sharedCopied ? (
                   <Check className="w-3 h-3 text-emerald-400" />
@@ -345,8 +341,7 @@ function V4ProductModalInner({
               </button>
             </div>
 
-            {/* Specs Card */}
-            <div className="rounded-xl border border-white/[0.08] border-s-2 border-s-emerald-400 bg-[#060B15] p-3.5 space-y-1.5">
+            <div className="rounded-xl border border-white/[0.08] border-s-2 border-s-emerald-400 bg-[#07070A] p-3.5 space-y-1">
               <p className="text-xs font-semibold text-white">
                 {isAr ? product.subtitleAr : product.subtitleEn}
               </p>
@@ -389,13 +384,13 @@ function V4ProductModalInner({
                           setVerifyError(null);
                         }}
                         placeholder={copy.playerIdPlaceholder}
-                        className="flex-1 rounded-xl border border-white/12 bg-[#060B15] px-3.5 py-2.5 text-sm font-mono text-white outline-none focus:border-emerald-500 transition-colors"
+                        className="flex-1 rounded-xl border border-white/12 bg-[#050507] px-3.5 py-2.5 text-sm font-mono text-white outline-none focus:border-white/40 transition-colors"
                       />
                       <button
                         type="button"
                         onClick={handleVerify}
                         disabled={verifying}
-                        className="rounded-xl border border-white/12 bg-white/[0.06] hover:bg-white/12 px-4 py-2.5 text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors"
+                        className="rounded-xl border border-white/12 bg-white/[0.07] hover:bg-white/14 px-4 py-2.5 text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors"
                       >
                         {verifying ? (
                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -432,18 +427,17 @@ function V4ProductModalInner({
                       value={targetInput}
                       onChange={(e) => setTargetInput(e.target.value)}
                       placeholder={copy.usernamePlaceholder}
-                      className="w-full rounded-xl border border-white/12 bg-[#060B15] px-3.5 py-2.5 text-sm font-mono text-white outline-none focus:border-emerald-500 transition-colors"
+                      className="w-full rounded-xl border border-white/12 bg-[#050507] px-3.5 py-2.5 text-sm font-mono text-white outline-none focus:border-white/40 transition-colors"
                     />
                   </div>
                 )}
 
-                {/* Package Tiers + Quantity Stepper */}
                 <div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-medium text-zinc-300">
                       {copy.selectPackage}
                     </span>
-                    <div className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#060B15] p-0.5 text-[11px] tabular-nums">
+                    <div className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#050507] p-0.5 text-[11px] tabular-nums">
                       {[1, 2, 5].map((q) => (
                         <button
                           key={q}
@@ -451,7 +445,7 @@ function V4ProductModalInner({
                           onClick={() => setQuantity(q)}
                           className={`rounded-md px-2 py-0.5 font-mono transition-colors ${
                             quantity === q
-                              ? "bg-emerald-500 text-[#052E1C] font-bold"
+                              ? "bg-white text-[#050507] font-bold"
                               : "text-zinc-400 hover:text-white"
                           }`}
                         >
@@ -471,8 +465,8 @@ function V4ProductModalInner({
                           onClick={() => setSelectedPkgId(pkg.id)}
                           className={`rounded-xl border p-2.5 text-start transition-colors ${
                             active
-                              ? "border-emerald-500 bg-emerald-500/12"
-                              : "border-white/[0.08] bg-[#060B15] hover:border-white/20"
+                              ? "border-white bg-white/[0.08]"
+                              : "border-white/[0.08] bg-[#050507] hover:border-white/25"
                           }`}
                         >
                           <span
@@ -494,7 +488,6 @@ function V4ProductModalInner({
                   </div>
                 </div>
 
-                {/* Payment Methods */}
                 <div className="space-y-1.5">
                   <span className="block text-xs font-medium text-zinc-300">
                     {copy.paymentMethodLabel}
@@ -510,8 +503,8 @@ function V4ProductModalInner({
                           onClick={() => setPaymentMethod(method.id)}
                           className={`w-full rounded-xl border px-3 py-2 flex items-center justify-between text-start text-xs transition-colors ${
                             active
-                              ? "border-emerald-500 bg-emerald-500/12"
-                              : "border-white/[0.08] bg-[#060B15] hover:border-white/20"
+                              ? "border-white bg-white/[0.08]"
+                              : "border-white/[0.08] bg-[#050507] hover:border-white/25"
                           }`}
                         >
                           <span className="flex items-center gap-2 min-w-0">
@@ -576,7 +569,7 @@ function V4ProductModalInner({
                   <button
                     type="submit"
                     disabled={isSubmitDisabled}
-                    className="flex-1 rounded-xl bg-emerald-500 hover:bg-emerald-400 py-3 px-4 text-xs sm:text-sm font-bold text-[#052E1C] transition-transform active:scale-[0.98] disabled:opacity-45 disabled:pointer-events-none flex items-center justify-between gap-2"
+                    className="flex-1 rounded-xl bg-white hover:bg-emerald-400 py-3 px-4 text-xs sm:text-sm font-bold text-[#050507] transition-all active:scale-[0.98] disabled:opacity-45 disabled:pointer-events-none flex items-center justify-between gap-2"
                   >
                     <span>{copy.confirmOrder}</span>
                     <span className="font-display tabular-nums">

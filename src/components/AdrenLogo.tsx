@@ -25,7 +25,7 @@ export function AdrenLogo({
 
   const frameFill =
     variant === "v4"
-      ? "#0B1324"
+      ? "#0B0B0F"
       : variant === "v1"
       ? "#0F1722"
       : variant === "v3"
@@ -34,7 +34,7 @@ export function AdrenLogo({
 
   const frameStroke =
     variant === "v4"
-      ? "rgba(59,130,246,0.35)"
+      ? "rgba(255,255,255,0.16)"
       : variant === "v1"
       ? "#1F2937"
       : variant === "v3"

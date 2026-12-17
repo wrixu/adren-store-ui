@@ -13,7 +13,7 @@ export function TopBuyersView({ variant }: { variant: ThemeVersion }) {
 
   const cardClass =
     variant === "v4"
-      ? "bg-[#0B1221]/90 border-white/[0.09] backdrop-blur-xl"
+      ? "bg-[#0B0B0F] border-white/[0.09]"
       : variant === "v1"
       ? "bg-[#121821] border-[#1F2937]"
       : variant === "v2"
@@ -22,7 +22,7 @@ export function TopBuyersView({ variant }: { variant: ThemeVersion }) {
 
   const rowClass =
     variant === "v4"
-      ? "bg-[#060B16] border-white/[0.08]"
+      ? "bg-[#050507] border-white/[0.08]"
       : variant === "v1"
       ? "bg-[#0A0E14] border-[#1F2937]"
       : variant === "v2"
@@ -32,7 +32,7 @@ export function TopBuyersView({ variant }: { variant: ThemeVersion }) {
   const rankBadgeClass = (rank: number) => {
     if (rank === 1) {
       return variant === "v4"
-        ? "bg-blue-600 text-white font-bold"
+        ? "bg-white text-[#050507] font-bold"
         : variant === "v1"
         ? "bg-emerald-500 text-[#052E1C] font-bold"
         : variant === "v2"

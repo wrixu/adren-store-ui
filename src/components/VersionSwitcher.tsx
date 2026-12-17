@@ -31,9 +31,9 @@ const VERSIONS = [
   {
     href: "/v4",
     code: "V4",
-    labelAr: "البطاقات المعدنية",
-    labelEn: "Metal Pass",
-    dotClass: "bg-emerald-400",
+    labelAr: "أوبسيديان الداكن",
+    labelEn: "Obsidian Noir",
+    dotClass: "bg-white",
   },
 ];
 
@@ -101,7 +101,7 @@ export function VersionSwitcher() {
         type="button"
         onClick={() => setExpanded((prev) => !prev)}
         aria-label="Toggle design version switcher"
-        className="flex items-center gap-2 rounded-full border border-white/12 bg-[#0F1420]/95 px-3 py-2 text-xs font-medium text-zinc-100 shadow-lg transition-transform duration-150 hover:border-white/25 hover:bg-[#171A22] active:scale-95"
+        className="flex items-center gap-1.5 rounded-full border border-white/12 bg-[#0F1420]/90 px-2.5 py-1.5 text-[11px] font-medium text-zinc-100 shadow-lg opacity-90 hover:opacity-100 transition-all hover:border-white/25 hover:bg-[#171A22] active:scale-95"
       >
         <Layers className="w-3.5 h-3.5 text-zinc-400" />
         <span className="flex items-center gap-1.5">
