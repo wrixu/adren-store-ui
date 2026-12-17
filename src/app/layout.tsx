@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { IBM_Plex_Sans_Arabic, Plus_Jakarta_Sans } from "next/font/google";
+import { IBM_Plex_Sans_Arabic, Plus_Jakarta_Sans, Unbounded } from "next/font/google";
 import "./globals.css";
 import { StoreProvider } from "@/context/StoreContext";
 import { VersionSwitcher } from "@/components/VersionSwitcher";
@@ -15,6 +15,13 @@ const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
   weight: ["400", "500", "600", "700"],
   variable: "--font-plus-jakarta",
+  display: "swap",
+});
+
+const unbounded = Unbounded({
+  subsets: ["latin"],
+  weight: ["500", "700"],
+  variable: "--font-unbounded",
   display: "swap",
 });
 
@@ -40,7 +47,7 @@ export default function RootLayout({
     <html
       lang="ar"
       dir="rtl"
-      className={`${ibmArabic.variable} ${plusJakarta.variable} dark`}
+      className={`${ibmArabic.variable} ${plusJakarta.variable} ${unbounded.variable} dark`}
     >
       <body className="min-h-dvh antialiased selection:bg-emerald-500/25 selection:text-white">
         <StoreProvider>

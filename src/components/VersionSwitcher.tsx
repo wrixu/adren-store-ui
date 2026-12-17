@@ -28,6 +28,13 @@ const VERSIONS = [
     labelEn: "Obsidian Crimson",
     dotClass: "bg-rose-600",
   },
+  {
+    href: "/v4",
+    code: "V4",
+    labelAr: "تيرمينال الخزنة",
+    labelEn: "Vault Terminal",
+    dotClass: "bg-blue-500",
+  },
 ];
 
 export function VersionSwitcher() {

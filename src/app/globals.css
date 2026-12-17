@@ -3,6 +3,21 @@
 @theme inline {
   --font-arabic: var(--font-ibm-arabic);
   --font-latin: var(--font-plus-jakarta);
+  --font-display: var(--font-unbounded);
+}
+
+.font-display {
+  font-family: var(--font-unbounded), var(--font-ibm-arabic), system-ui, sans-serif;
+}
+
+.v4-dot-grid {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+.v4-card-dots {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.16) 1px, transparent 1px);
+  background-size: 14px 14px;
 }
 
 :root {

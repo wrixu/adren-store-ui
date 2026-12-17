@@ -44,28 +44,36 @@ export function WalletView({ variant }: { variant: ThemeVersion }) {
   };
 
   const cardClass =
-    variant === "v1"
+    variant === "v4"
+      ? "bg-[#0B1221]/90 border-white/[0.09] backdrop-blur-xl"
+      : variant === "v1"
       ? "bg-[#121821] border-[#1F2937]"
       : variant === "v2"
       ? "bg-[#131316] border-white/[0.08]"
       : "bg-[#14141A] border-[#272732]";
 
   const subCardClass =
-    variant === "v1"
+    variant === "v4"
+      ? "bg-[#060B16] border-white/[0.08]"
+      : variant === "v1"
       ? "bg-[#0A0E14] border-[#1F2937]"
       : variant === "v2"
       ? "bg-[#09090B] border-white/[0.08]"
       : "bg-[#0B0B0E] border-[#272732]";
 
   const ctaClass =
-    variant === "v1"
+    variant === "v4"
+      ? "bg-gradient-to-r from-blue-600 to-emerald-500 hover:brightness-110 text-white shadow-[0_6px_20px_rgba(37,99,235,0.28)]"
+      : variant === "v1"
       ? "bg-emerald-500 hover:bg-emerald-400 text-[#052E1C]"
       : variant === "v2"
       ? "bg-white hover:bg-zinc-200 text-[#09090B]"
       : "bg-rose-600 hover:bg-rose-500 text-white";
 
   const activePillClass =
-    variant === "v1"
+    variant === "v4"
+      ? "border-blue-500 bg-blue-500/15 text-blue-200"
+      : variant === "v1"
       ? "border-emerald-500 bg-emerald-500/12 text-emerald-300"
       : variant === "v2"
       ? "border-white bg-white/10 text-white"

@@ -91,6 +91,31 @@ const CONCEPTS = [
     badgeClass: "bg-rose-500/12 text-rose-400 border-rose-500/25",
     ctaClass: "bg-rose-600 text-white group-hover:bg-rose-500",
   },
+  {
+    id: "v4" as const,
+    href: "/v4",
+    code: "04",
+    nameAr: "تيرمينال الخزنة — Vault Terminal",
+    nameEn: "Vault Terminal — Flagship Keycards",
+    taglineAr:
+      "بطاقات خزنة رقمية قابلة للاقتناء بتدرجات غنية، نقوش نقطية، مع معاينة شاشة تسجيل دخول عالية التباين.",
+    taglineEn:
+      "Collectible keycard passes with vivid brand gradients, dot-grid textures, notched carousel & high-contrast Auth preview.",
+    palette: ["#04070E", "#0B1221", "#2563EB", "#10B981"],
+    highlightsAr: [
+      "بطاقات ملموسة بتدرجات حيوية وخطوط تقسيم",
+      "عرض شبكة أو قائمة + شاشة دخول/إنشاء حساب تفاعلية",
+      "كاروسيل رئيسي بنقوش جانبية وإحصائيات مباشرة",
+    ],
+    highlightsEn: [
+      "Vivid collectible keycards with perforated tear lines",
+      "Grid/List toggle + full-screen high-contrast Auth flow",
+      "Notched hero carousel & live vault telemetry strip",
+    ],
+    borderHover: "hover:border-blue-500/55",
+    badgeClass: "bg-blue-500/15 text-blue-300 border-blue-500/30",
+    ctaClass: "bg-gradient-to-r from-blue-600 to-emerald-500 text-white group-hover:brightness-110",
+  },
 ];
 
 export default function IndexPage() {
@@ -183,8 +208,8 @@ export default function IndexPage() {
           </div>
         </div>
 
-        {/* 3 Concept Cards */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-5">
+        {/* Concept Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5">
           {CONCEPTS.map((c) => (
             <Link
               key={c.id}

@@ -32,21 +32,27 @@ export function OrdersView({ variant }: { variant: ThemeVersion }) {
   };
 
   const cardClass =
-    variant === "v1"
+    variant === "v4"
+      ? "bg-[#0B1221]/90 border-white/[0.09] backdrop-blur-xl"
+      : variant === "v1"
       ? "bg-[#121821] border-[#1F2937]"
       : variant === "v2"
       ? "bg-[#131316] border-white/[0.08]"
       : "bg-[#14141A] border-[#272732]";
 
   const subCardClass =
-    variant === "v1"
+    variant === "v4"
+      ? "bg-[#060B16] border-white/[0.08]"
+      : variant === "v1"
       ? "bg-[#0A0E14] border-[#1F2937]"
       : variant === "v2"
       ? "bg-[#09090B] border-white/[0.08]"
       : "bg-[#0B0B0E] border-[#272732]";
 
   const activeFilterClass =
-    variant === "v1"
+    variant === "v4"
+      ? "bg-blue-600 text-white font-semibold"
+      : variant === "v1"
       ? "bg-emerald-500 text-[#052E1C] font-semibold"
       : variant === "v2"
       ? "bg-white text-[#09090B] font-semibold"

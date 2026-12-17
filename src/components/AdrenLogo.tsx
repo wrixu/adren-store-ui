@@ -17,21 +17,25 @@ export function AdrenLogo({
   className = "",
 }: AdrenLogoProps) {
   const accentColor =
-    variant === "v1"
+    variant === "v1" || variant === "v4"
       ? "#10B981"
       : variant === "v3"
       ? "#E11D48"
       : "#FFFFFF";
 
   const frameFill =
-    variant === "v1"
+    variant === "v4"
+      ? "#0B1324"
+      : variant === "v1"
       ? "#0F1722"
       : variant === "v3"
       ? "#14141A"
       : "#131316";
 
   const frameStroke =
-    variant === "v1"
+    variant === "v4"
+      ? "rgba(59,130,246,0.35)"
+      : variant === "v1"
       ? "#1F2937"
       : variant === "v3"
       ? "#272732"

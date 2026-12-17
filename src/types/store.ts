@@ -1,6 +1,6 @@
 export type Lang = "ar" | "en";
 export type Currency = "USD" | "SYP";
-export type ThemeVersion = "v1" | "v2" | "v3";
+export type ThemeVersion = "v1" | "v2" | "v3" | "v4";
 export type ActiveTab = "store" | "wallet" | "orders" | "top_buyers" | "api" | "account";
 
 export type CategoryId =
