@@ -1,5 +1,7 @@
+import { Suspense } from "react";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { requireCustomerPage } from "@/lib/auth/guards";
+import { isOxaPayConfigured } from "@/lib/crypto/oxapay";
 import { WalletClient } from "@/components/wallet/WalletClient";
 import type {
   DepositRecord,
@@ -31,8 +33,8 @@ export default async function WalletPage() {
       .limit(40),
   ]);
 
-  const paymentMethods: PaymentMethodRecord[] = (methodsRes.data ?? []).map(
-    (m) => ({
+  const paymentMethods: PaymentMethodRecord[] = (methodsRes.data ?? [])
+    .map((m) => ({
       id: m.id,
       name_ar: m.name_ar,
       name_en: m.name_en,
@@ -48,8 +50,11 @@ export default async function WalletPage() {
       mode: m.mode,
       is_enabled: Boolean(m.is_enabled),
       sort_order: Number(m.sort_order ?? 0),
-    })
-  );
+    }))
+    .sort((a, b) => {
+      if (a.mode !== b.mode) return a.mode === "auto" ? -1 : 1;
+      return a.sort_order - b.sort_order;
+    });
 
   const deposits: DepositRecord[] = (depositsRes.data ?? []).map((d) => ({
     id: d.id,
@@ -65,6 +70,8 @@ export default async function WalletPage() {
     receipt_path: d.receipt_path ?? "",
     user_note: d.user_note ?? "",
     status: d.status,
+    verification_source: d.verification_source ?? "manual",
+    external_reference: d.external_reference ?? null,
     admin_note: d.admin_note ?? "",
     rejection_reason: d.rejection_reason ?? "",
     created_at: d.created_at,
@@ -90,10 +97,13 @@ export default async function WalletPage() {
   );
 
   return (
-    <WalletClient
-      paymentMethods={paymentMethods}
-      deposits={deposits}
-      transactions={transactions}
-    />
+    <Suspense fallback={null}>
+      <WalletClient
+        paymentMethods={paymentMethods}
+        deposits={deposits}
+        transactions={transactions}
+        oxapayConfigured={isOxaPayConfigured()}
+      />
+    </Suspense>
   );
 }

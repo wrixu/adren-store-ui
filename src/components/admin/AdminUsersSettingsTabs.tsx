@@ -4,23 +4,31 @@ import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Ban,
+  CheckCircle2,
   Headphones,
+  History,
   Key,
   Loader2,
   Save,
   Search,
   Settings,
+  Shield,
+  ShieldAlert,
+  ShieldCheck,
+  ShieldOff,
   Trash2,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import {
   adminReplyTicketAction,
   adminRevokeUserApiKeyAction,
+  adminSetUserRoleAction,
   adminUpdateStoreSettingsAction,
   adminUpdateUserProfileAction,
 } from "@/lib/actions/admin";
 import type { AdminUserItem } from "@/lib/data/admin";
 import type {
+  AdminAuditLogRecord,
   StoreSettings,
   SupportMessageRecord,
   SupportTicketRecord,
@@ -29,11 +37,15 @@ import type {
 
 export function AdminUsersSupportTab({
   users,
+  currentUserId,
+  auditLogs,
   tickets,
   messagesByTicket,
   emailById,
 }: {
   users: AdminUserItem[];
+  currentUserId: string;
+  auditLogs: AdminAuditLogRecord[];
   tickets: SupportTicketRecord[];
   messagesByTicket: Record<string, SupportMessageRecord[]>;
   emailById: Record<string, string>;
@@ -58,6 +70,11 @@ export function AdminUsersSupportTab({
     )
   );
   const [savingUserId, setSavingUserId] = useState<string | null>(null);
+  const [confirmRoleTarget, setConfirmRoleTarget] = useState<{
+    userId: string;
+    newRole: "customer" | "admin";
+  } | null>(null);
+  const [roleBusyId, setRoleBusyId] = useState<string | null>(null);
 
   const [ticketReplies, setTicketReplies] = useState<Record<string, string>>({});
   const [busyTicketId, setBusyTicketId] = useState<string | null>(null);
@@ -94,6 +111,33 @@ export function AdminUsersSupportTab({
       showToast(isAr ? "تم تحديث حساب المستخدم" : "User updated");
     } finally {
       setSavingUserId(null);
+    }
+  };
+
+  const handleTogglePartnerRole = async (
+    userId: string,
+    newRole: "customer" | "admin"
+  ) => {
+    setRoleBusyId(userId);
+    try {
+      const res = await adminSetUserRoleAction(userId, newRole, lang);
+      if (!res.ok) {
+        showToast(res.error, "error");
+        return;
+      }
+      setConfirmRoleTarget(null);
+      router.refresh();
+      showToast(
+        newRole === "admin"
+          ? isAr
+            ? "تمت ترقية المستخدم إلى شريك أدمن (مطلوب تفعيل 2FA)"
+            : "Promoted to Partner Admin (2FA required)"
+          : isAr
+          ? "تم سحب صلاحية الأدمن من الحساب"
+          : "Admin access revoked"
+      );
+    } finally {
+      setRoleBusyId(null);
     }
   };
 
@@ -155,13 +199,48 @@ export function AdminUsersSupportTab({
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <p className="text-xs font-bold text-white" dir="ltr">
-                      {u.email}{" "}
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="text-xs font-bold text-white" dir="ltr">
+                        {u.email}
+                      </p>
+                      {u.is_owner ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/35 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                          <ShieldCheck className="w-3 h-3" />
+                          <span>{isAr ? "المالك الأساسي" : "Owner Admin"}</span>
+                        </span>
+                      ) : u.role === "admin" ? (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-300">
+                          <Shield className="w-3 h-3" />
+                          <span>{isAr ? "شريك أدمن" : "Partner Admin"}</span>
+                        </span>
+                      ) : null}
+
                       {u.role === "admin" && (
-                        <span className="text-emerald-400">[ADMIN]</span>
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-medium ${
+                            u.has_verified_totp
+                              ? "border-emerald-500/25 bg-emerald-500/10 text-emerald-300"
+                              : "border-rose-500/30 bg-rose-500/10 text-rose-300"
+                          }`}
+                        >
+                          {u.has_verified_totp ? (
+                            <CheckCircle2 className="w-3 h-3" />
+                          ) : (
+                            <ShieldAlert className="w-3 h-3" />
+                          )}
+                          <span>
+                            {u.has_verified_totp
+                              ? isAr
+                                ? "2FA مفعّل (AAL2)"
+                                : "2FA Active (AAL2)"
+                              : isAr
+                              ? "2FA غير مفعّل بعد"
+                              : "2FA Pending Setup"}
+                          </span>
+                        </span>
                       )}
-                    </p>
-                    <p className="text-[11px] text-zinc-400 tabular-nums">
+                    </div>
+                    <p className="text-[11px] text-zinc-400 tabular-nums mt-0.5">
                       {u.full_name || "—"} · Bal: ${u.balance_usd.toFixed(2)} · Spent: $
                       {u.total_spent_usd.toFixed(2)} · Orders: {u.orders_count}
                     </p>
@@ -223,8 +302,78 @@ export function AdminUsersSupportTab({
                     >
                       {savingUserId === u.id ? "..." : isAr ? "حفظ" : "Save"}
                     </button>
+
+                    {u.id !== currentUserId && (
+                      <button
+                        type="button"
+                        disabled={roleBusyId === u.id}
+                        onClick={() =>
+                          setConfirmRoleTarget({
+                            userId: u.id,
+                            newRole: u.role === "admin" ? "customer" : "admin",
+                          })
+                        }
+                        className={`rounded-lg border px-2.5 py-1.5 text-xs font-semibold inline-flex items-center gap-1 transition-colors ${
+                          u.role === "admin"
+                            ? "border-rose-500/35 bg-rose-500/12 text-rose-200 hover:bg-rose-500/20"
+                            : "border-emerald-500/35 bg-emerald-500/12 text-emerald-300 hover:bg-emerald-500/20"
+                        }`}
+                      >
+                        {u.role === "admin" ? (
+                          <ShieldOff className="w-3 h-3" />
+                        ) : (
+                          <Shield className="w-3 h-3" />
+                        )}
+                        <span>
+                          {u.role === "admin"
+                            ? isAr
+                              ? "إلغاء صلاحية الأدمن"
+                              : "Revoke Admin"
+                            : isAr
+                            ? "ترقية إلى شريك أدمن"
+                            : "Promote to Partner"}
+                        </span>
+                      </button>
+                    )}
                   </div>
                 </div>
+
+                {confirmRoleTarget?.userId === u.id && (
+                  <div className="rounded-lg border border-white/15 bg-[#0B0B0F] px-3 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                    <span className="text-zinc-200">
+                      {confirmRoleTarget.newRole === "admin"
+                        ? isAr
+                          ? `تأكيد منح كامل صلاحيات الإدارة لـ ${u.email}؟ (سيُطلب منه تفعيل 2FA فور الدخول)`
+                          : `Confirm promoting ${u.email} to full Partner Admin (mandatory 2FA enforced)?`
+                        : isAr
+                        ? `تأكيد سحب صلاحية الأدمن من ${u.email} وإعادته لحساب عميل؟`
+                        : `Confirm revoking Admin role from ${u.email}?`}
+                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        disabled={roleBusyId === u.id}
+                        onClick={() =>
+                          handleTogglePartnerRole(u.id, confirmRoleTarget.newRole)
+                        }
+                        className="rounded-lg bg-emerald-500 hover:bg-emerald-400 text-[#050507] px-3 py-1 font-bold"
+                      >
+                        {roleBusyId === u.id
+                          ? "..."
+                          : isAr
+                          ? "تأكيد التنفيذ"
+                          : "Confirm"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setConfirmRoleTarget(null)}
+                        className="rounded-lg border border-white/12 px-2.5 py-1 text-zinc-300"
+                      >
+                        {isAr ? "إلغاء" : "Cancel"}
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {u.api_keys.filter((k) => k.is_active).length > 0 && (
                   <div className="flex flex-wrap gap-1.5 pt-1 border-t border-white/[0.06]">
@@ -255,6 +404,60 @@ export function AdminUsersSupportTab({
             );
           })}
         </div>
+      </div>
+
+      {/* Shared Admin Audit Log */}
+      <div className="rounded-2xl border border-white/[0.09] bg-[#0B0B0F] p-5 space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-sm font-bold flex items-center gap-2">
+            <History className="w-4 h-4 text-emerald-400" />
+            <span>
+              {isAr
+                ? "سجل تدقيق الإدارة والموافقات (Audit Logs)"
+                : "Shared Admin Audit Trail"}
+            </span>
+          </h3>
+          <span className="text-xs text-zinc-400 tabular-nums">
+            {auditLogs.length}
+          </span>
+        </div>
+
+        {auditLogs.length === 0 ? (
+          <p className="text-xs text-zinc-500 py-4 text-center">
+            {isAr
+              ? "لا توجد أحداث تدقيق مسجلة بعد."
+              : "No audit events logged yet."}
+          </p>
+        ) : (
+          <div className="space-y-2 max-h-80 overflow-y-auto">
+            {auditLogs.map((log) => (
+              <div
+                key={log.id}
+                className="rounded-xl border border-white/[0.07] bg-[#050507] px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs"
+              >
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="rounded-md border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 font-mono text-[10px] font-semibold text-emerald-300">
+                      {log.action}
+                    </span>
+                    <span dir="ltr" className="font-mono text-zinc-200">
+                      {log.actor_email || "system"}
+                    </span>
+                    <span className="text-zinc-500">→</span>
+                    <span dir="ltr" className="font-mono text-zinc-400 truncate max-w-[260px]">
+                      {String(log.details?.target_email || log.details?.targetEmail || log.target_id)}
+                    </span>
+                  </div>
+                </div>
+                <span className="text-[10px] font-mono text-zinc-500 tabular-nums">
+                  {new Date(log.created_at).toLocaleString(
+                    isAr ? "ar-SY" : "en-US"
+                  )}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Support Tickets */}

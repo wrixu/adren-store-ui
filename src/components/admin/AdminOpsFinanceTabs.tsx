@@ -9,8 +9,11 @@ import {
   ExternalLink,
   Loader2,
   RefreshCw,
+  ShieldAlert,
+  ShieldCheck,
   Wallet,
   XCircle,
+  Zap,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import {
@@ -237,11 +240,13 @@ export function AdminFinanceTab({
   paymentMethods,
   settings,
   users,
+  oxapayConfigured,
 }: {
   deposits: AdminDepositItem[];
   paymentMethods: PaymentMethodRecord[];
   settings: StoreSettings;
   users: AdminUserItem[];
+  oxapayConfigured: boolean;
 }) {
   const router = useRouter();
   const { lang, showToast } = useStore();
@@ -499,6 +504,22 @@ export function AdminFinanceTab({
                     <span className="rounded-full border border-white/12 px-2 py-0.5 text-[10px]">
                       {dep.status}
                     </span>
+                    <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] text-zinc-300">
+                      {dep.verification_source === "txid_trc20" ||
+                      dep.verification_source === "txid_bep20"
+                        ? isAr
+                          ? "تلقائي 24/7"
+                          : "Auto TXID"
+                        : dep.verification_source === "oxapay_webhook"
+                        ? "OxaPay 24/7"
+                        : dep.verification_source === "oxapay_pending"
+                        ? isAr
+                          ? "بانتظار الدفع"
+                          : "Awaiting Pay"
+                        : isAr
+                        ? "يدوي"
+                        : "Manual"}
+                    </span>
                   </div>
                   <p className="text-xs text-zinc-300">
                     {dep.payment_method.toUpperCase()} ·{" "}
@@ -582,18 +603,42 @@ export function AdminFinanceTab({
             : "Payment Channels & Fees"}
         </h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {paymentMethods.map((orig) => {
+          {paymentMethods
+            .filter((pm) => pm.id !== "usdt" || pm.is_enabled)
+            .map((orig) => {
             const m = methodEdits[orig.id] || orig;
+            const isOxaPay = m.id === "oxapay";
+            const isAuto = m.mode === "auto";
             return (
               <div
                 key={m.id}
                 className="rounded-xl border border-white/[0.08] bg-[#050507] p-4 space-y-3"
               >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-white">
-                    {isAr ? m.name_ar : m.name_en}
-                  </span>
-                  <label className="inline-flex items-center gap-1.5 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
+                    <span className="text-xs font-bold text-white">
+                      {isAr ? m.name_ar : m.name_en}
+                    </span>
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9px] font-semibold ${
+                        isAuto
+                          ? "border-emerald-500/30 bg-emerald-500/12 text-emerald-300"
+                          : "border-white/10 bg-white/[0.04] text-zinc-400"
+                      }`}
+                    >
+                      {isAuto && <Zap className="w-2.5 h-2.5" />}
+                      <span>
+                        {isAuto
+                          ? isAr
+                            ? "آلي 24/7"
+                            : "Auto 24/7"
+                          : isAr
+                          ? "يدوي"
+                          : "Manual"}
+                      </span>
+                    </span>
+                  </div>
+                  <label className="inline-flex items-center gap-1.5 text-xs shrink-0">
                     <input
                       type="checkbox"
                       checked={m.is_enabled}
@@ -616,19 +661,54 @@ export function AdminFinanceTab({
                   </label>
                 </div>
 
-                <input
-                  type="text"
-                  dir="ltr"
-                  value={m.account_address}
-                  onChange={(e) =>
-                    setMethodEdits((prev) => ({
-                      ...prev,
-                      [m.id]: { ...m, account_address: e.target.value },
-                    }))
-                  }
-                  placeholder={isAr ? "عنوان المحفظة / رقم الاستلام" : "Wallet address / Account"}
-                  className="w-full rounded-lg border border-white/10 bg-[#0B0B0F] px-3 py-2 text-xs font-mono text-white"
-                />
+                {isOxaPay ? (
+                  <div
+                    className={`rounded-lg border px-3 py-2 text-[11px] flex items-center justify-between gap-2 ${
+                      oxapayConfigured
+                        ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                        : "border-rose-500/30 bg-rose-500/10 text-rose-200"
+                    }`}
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      {oxapayConfigured ? (
+                        <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                      ) : (
+                        <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+                      )}
+                      <span>
+                        {oxapayConfigured
+                          ? isAr
+                            ? "مفتاح OXAPAY_MERCHANT_API_KEY مهيأ وجاهز"
+                            : "OXAPAY_MERCHANT_API_KEY configured"
+                          : isAr
+                          ? "OXAPAY_MERCHANT_API_KEY غير مضاف في الخادم بعد"
+                          : "OXAPAY_MERCHANT_API_KEY missing on server"}
+                      </span>
+                    </span>
+                  </div>
+                ) : (
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={m.account_address}
+                    onChange={(e) =>
+                      setMethodEdits((prev) => ({
+                        ...prev,
+                        [m.id]: { ...m, account_address: e.target.value },
+                      }))
+                    }
+                    placeholder={
+                      m.id === "usdt_trc20"
+                        ? "TRON Address (T...)"
+                        : m.id === "usdt_bep20"
+                        ? "BSC Address (0x...)"
+                        : isAr
+                        ? "عنوان المحفظة / رقم الاستلام"
+                        : "Wallet address / Account"
+                    }
+                    className="w-full rounded-lg border border-white/10 bg-[#0B0B0F] px-3 py-2 text-xs font-mono text-white"
+                  />
+                )}
 
                 <div className="grid grid-cols-4 gap-2 text-[10px]">
                   <div>

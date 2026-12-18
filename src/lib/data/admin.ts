@@ -1,5 +1,8 @@
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isOwnerAdminEmail } from "@/lib/auth/guards";
+import { isOxaPayConfigured } from "@/lib/crypto/oxapay";
 import type {
+  AdminAuditLogRecord,
   ApiKeyRecord,
   DeliveryType,
   DepositRecord,
@@ -81,6 +84,8 @@ export interface AdminDepositItem extends DepositRecord {
 
 export interface AdminUserItem extends UserProfile {
   api_keys: ApiKeyRecord[];
+  has_verified_totp: boolean;
+  is_owner: boolean;
 }
 
 export async function getAdminDashboardData() {
@@ -101,6 +106,8 @@ export async function getAdminDashboardData() {
     apiKeysRes,
     ticketsRes,
     messagesRes,
+    auditLogsRes,
+    mfaStatusRes,
   ] = await Promise.all([
     admin.from("store_settings").select("*").eq("id", 1).maybeSingle(),
     admin.from("categories").select("*").order("sort_order", { ascending: true }),
@@ -120,6 +127,8 @@ export async function getAdminDashboardData() {
     admin.from("api_keys").select("*").order("created_at", { ascending: false }),
     admin.from("support_tickets").select("*").order("updated_at", { ascending: false }).limit(80),
     admin.from("support_messages").select("*").order("created_at", { ascending: true }),
+    admin.from("admin_audit_logs").select("*").order("created_at", { ascending: false }).limit(80),
+    admin.rpc("get_admin_mfa_statuses"),
   ]);
 
   const settings: StoreSettings = settingsRes.data
@@ -281,6 +290,8 @@ export async function getAdminDashboardData() {
     receipt_path: d.receipt_path ?? "",
     user_note: d.user_note ?? "",
     status: d.status,
+    verification_source: d.verification_source ?? "manual",
+    external_reference: d.external_reference ?? null,
     admin_note: d.admin_note ?? "",
     rejection_reason: d.rejection_reason ?? "",
     created_at: d.created_at,
@@ -321,6 +332,12 @@ export async function getAdminDashboardData() {
     keysByUser.set(k.user_id, arr);
   }
 
+  const mfaByUserId = new Map<string, boolean>(
+    ((mfaStatusRes.data as Array<{ user_id: string; has_verified_totp: boolean }> | null) ?? []).map(
+      (row) => [row.user_id, Boolean(row.has_verified_totp)]
+    )
+  );
+
   const users: AdminUserItem[] = (profilesRes.data ?? []).map((u) => ({
     id: u.id,
     email: u.email,
@@ -336,7 +353,22 @@ export async function getAdminDashboardData() {
     is_banned: Boolean(u.is_banned),
     created_at: u.created_at,
     api_keys: keysByUser.get(u.id) ?? [],
+    has_verified_totp: mfaByUserId.get(u.id) ?? false,
+    is_owner: isOwnerAdminEmail(u.email),
   }));
+
+  const auditLogs: AdminAuditLogRecord[] = (auditLogsRes.data ?? []).map(
+    (log) => ({
+      id: log.id,
+      actor_id: log.actor_id,
+      actor_email: log.actor_email ?? "",
+      action: log.action,
+      target_type: log.target_type ?? "",
+      target_id: log.target_id ?? "",
+      details: (log.details as Record<string, unknown>) || {},
+      created_at: log.created_at,
+    })
+  );
 
   const tickets: SupportTicketRecord[] = (ticketsRes.data ?? []).map((t) => ({
     id: t.id,
@@ -417,6 +449,10 @@ export async function getAdminDashboardData() {
     users,
     tickets,
     messagesByTicket,
+    auditLogs,
+    envReadiness: {
+      oxapayConfigured: isOxaPayConfigured(),
+    },
     emailById: Object.fromEntries(emailById.entries()),
     analytics: {
       todaysDepositsUsd,

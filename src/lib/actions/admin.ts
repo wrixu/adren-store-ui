@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { assertAdminAction } from "@/lib/auth/guards";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { isOxaPayConfigured } from "@/lib/crypto/oxapay";
 import { mapRpcErrorMessage } from "@/lib/pricing";
 import {
   updateDepositOpsMessage,
@@ -19,15 +20,44 @@ import type {
   VipTier,
 } from "@/types/store";
 
+type AuditActor = {
+  id: string;
+  email: string;
+};
+
+async function writeAdminAuditLog(
+  actor: AuditActor,
+  action: string,
+  targetType: string,
+  targetId: string,
+  details: Record<string, unknown> = {}
+) {
+  try {
+    const admin = createAdminClient();
+    await admin.from("admin_audit_logs").insert({
+      actor_id: actor.id,
+      actor_email: actor.email,
+      action,
+      target_type: targetType,
+      target_id: targetId,
+      details,
+    });
+  } catch (err) {
+    console.error("Failed writing admin_audit_logs:", err);
+  }
+}
+
 export async function adminUpdateOrderStatusAction(
   orderId: string,
   newStatus: "processing" | "completed" | "rejected",
   note: string,
   lang: Lang
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  let adminId = "";
   let adminEmail = "";
   try {
     const ctx = await assertAdminAction();
+    adminId = ctx.user?.id || "";
     adminEmail = ctx.profile?.email || ctx.user?.email || "admin";
   } catch (err) {
     return {
@@ -88,6 +118,14 @@ export async function adminUpdateOrderStatusAction(
         })
         .eq("id", updatedOrder.id);
     }
+
+    await writeAdminAuditLog(
+      { id: adminId, email: adminEmail },
+      `order_${newStatus}`,
+      "order",
+      updatedOrder.order_number || orderId,
+      { note }
+    );
   }
 
   revalidatePath("/admin");
@@ -102,9 +140,11 @@ export async function adminApproveDepositAction(
   adminNote: string,
   lang: Lang
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  let adminId = "";
   let adminEmail = "";
   try {
     const ctx = await assertAdminAction();
+    adminId = ctx.user?.id || "";
     adminEmail = ctx.profile?.email || ctx.user?.email || "admin";
   } catch (err) {
     return {
@@ -159,6 +199,14 @@ export async function adminApproveDepositAction(
         })
         .eq("id", updatedDep.id);
     }
+
+    await writeAdminAuditLog(
+      { id: adminId, email: adminEmail },
+      "approve_deposit",
+      "deposit",
+      updatedDep.deposit_code || depositId,
+      { amountUsd: updatedDep.amount_usd, netCreditUsd: updatedDep.net_credit_usd }
+    );
   }
 
   revalidatePath("/admin");
@@ -171,9 +219,11 @@ export async function adminRejectDepositAction(
   reason: string,
   lang: Lang
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  let adminId = "";
   let adminEmail = "";
   try {
     const ctx = await assertAdminAction();
+    adminId = ctx.user?.id || "";
     adminEmail = ctx.profile?.email || ctx.user?.email || "admin";
   } catch (err) {
     return {
@@ -228,6 +278,14 @@ export async function adminRejectDepositAction(
         })
         .eq("id", updatedDep.id);
     }
+
+    await writeAdminAuditLog(
+      { id: adminId, email: adminEmail },
+      "reject_deposit",
+      "deposit",
+      updatedDep.deposit_code || depositId,
+      { reason }
+    );
   }
 
   revalidatePath("/admin");
@@ -241,6 +299,55 @@ export async function adminAdjustUserBalanceAction(
   reason: string,
   lang: Lang
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  let adminId = "";
+  let adminEmail = "";
+  try {
+    const ctx = await assertAdminAction();
+    adminId = ctx.user?.id || "";
+    adminEmail = ctx.profile?.email || ctx.user?.email || "admin";
+  } catch (err) {
+    return {
+      ok: false,
+      error: mapRpcErrorMessage((err as Error).message, lang),
+    };
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const { data: adjustedProfile, error } = await supabase.rpc(
+    "admin_adjust_balance",
+    {
+      p_target_user_id: targetUserId,
+      p_amount_usd: Number(amountUsd),
+      p_reason: reason,
+    }
+  );
+
+  if (error) {
+    return { ok: false, error: mapRpcErrorMessage(error.message, lang) };
+  }
+
+  await writeAdminAuditLog(
+    { id: adminId, email: adminEmail },
+    "adjust_balance",
+    "profile",
+    targetUserId,
+    {
+      targetEmail: (adjustedProfile as { email?: string } | null)?.email || targetUserId,
+      amountUsd: Number(amountUsd),
+      reason,
+    }
+  );
+
+  revalidatePath("/admin");
+  revalidatePath("/wallet");
+  return { ok: true };
+}
+
+export async function adminSetUserRoleAction(
+  targetUserId: string,
+  newRole: "customer" | "admin",
+  lang: Lang
+): Promise<{ ok: true } | { ok: false; error: string }> {
   try {
     await assertAdminAction();
   } catch (err) {
@@ -251,10 +358,9 @@ export async function adminAdjustUserBalanceAction(
   }
 
   const supabase = await createServerSupabaseClient();
-  const { error } = await supabase.rpc("admin_adjust_balance", {
-    p_target_user_id: targetUserId,
-    p_amount_usd: Number(amountUsd),
-    p_reason: reason,
+  const { error } = await supabase.rpc("admin_set_user_role", {
+    target_user_id: targetUserId,
+    new_role: newRole,
   });
 
   if (error) {
@@ -262,7 +368,8 @@ export async function adminAdjustUserBalanceAction(
   }
 
   revalidatePath("/admin");
-  revalidatePath("/wallet");
+  revalidatePath("/account");
+  revalidatePath("/leaderboard");
   return { ok: true };
 }
 
@@ -275,8 +382,12 @@ export async function adminUpdateUserProfileAction(
   },
   lang: Lang
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  let actorId = "";
+  let actorEmail = "";
   try {
     const ctx = await assertAdminAction();
+    actorId = ctx.user?.id || "";
+    actorEmail = ctx.profile?.email || ctx.user?.email || "admin";
     if (ctx.user?.id === targetUserId && input.isBanned) {
       return {
         ok: false,
@@ -294,7 +405,32 @@ export async function adminUpdateUserProfileAction(
   }
 
   const admin = createAdminClient();
-  const { error } = await admin
+  if (input.isBanned) {
+    const { data: targetRow } = await admin
+      .from("profiles")
+      .select("role")
+      .eq("id", targetUserId)
+      .maybeSingle();
+    if (targetRow?.role === "admin") {
+      const { count } = await admin
+        .from("profiles")
+        .select("*", { count: "exact", head: true })
+        .eq("role", "admin")
+        .eq("is_banned", false)
+        .neq("id", targetUserId);
+      if ((count ?? 0) < 1) {
+        return {
+          ok: false,
+          error:
+            lang === "ar"
+              ? "لا يمكن حظر آخر أدمن نشط في المتجر."
+              : "Cannot ban the last remaining active admin.",
+        };
+      }
+    }
+  }
+
+  const { data: updatedProf, error } = await admin
     .from("profiles")
     .update({
       vip_tier: input.vipTier,
@@ -305,11 +441,26 @@ export async function adminUpdateUserProfileAction(
       is_banned: Boolean(input.isBanned),
       updated_at: new Date().toISOString(),
     })
-    .eq("id", targetUserId);
+    .eq("id", targetUserId)
+    .select("email")
+    .single();
 
   if (error) {
     return { ok: false, error: mapRpcErrorMessage(error.message, lang) };
   }
+
+  await writeAdminAuditLog(
+    { id: actorId, email: actorEmail },
+    "update_user_profile",
+    "profile",
+    targetUserId,
+    {
+      targetEmail: updatedProf?.email || targetUserId,
+      vipTier: input.vipTier,
+      vipDiscountPercent: input.vipDiscountPercent,
+      isBanned: input.isBanned,
+    }
+  );
 
   revalidatePath("/admin");
   return { ok: true };
@@ -359,12 +510,26 @@ export async function adminUpdatePaymentMethodAction(
   },
   lang: Lang
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  let actorId = "";
+  let actorEmail = "";
   try {
-    await assertAdminAction();
+    const ctx = await assertAdminAction();
+    actorId = ctx.user?.id || "";
+    actorEmail = ctx.profile?.email || ctx.user?.email || "admin";
   } catch (err) {
     return {
       ok: false,
       error: mapRpcErrorMessage((err as Error).message, lang),
+    };
+  }
+
+  if (input.id === "oxapay" && input.isEnabled && !isOxaPayConfigured()) {
+    return {
+      ok: false,
+      error:
+        lang === "ar"
+          ? "أضف متغير OXAPAY_MERCHANT_API_KEY في إعدادات Vercel أولاً قبل تفعيل OxaPay."
+          : "Configure OXAPAY_MERCHANT_API_KEY on the server before enabling OxaPay.",
     };
   }
 
@@ -389,6 +554,18 @@ export async function adminUpdatePaymentMethodAction(
   if (error) {
     return { ok: false, error: mapRpcErrorMessage(error.message, lang) };
   }
+
+  await writeAdminAuditLog(
+    { id: actorId, email: actorEmail },
+    "update_payment_method",
+    "payment_method",
+    input.id,
+    {
+      isEnabled: Boolean(input.isEnabled),
+      feePercent: Number(input.feePercent || 0),
+      minDepositUsd: Number(input.minDepositUsd || 1),
+    }
+  );
 
   revalidatePath("/admin");
   revalidatePath("/wallet");

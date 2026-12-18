@@ -5,8 +5,10 @@ import { revalidatePath } from "next/cache";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { getAuthenticatedContext, isOfficialAdminContext } from "@/lib/auth/guards";
+import { verifyUsdtDepositTx, type AutoUsdtNetwork } from "@/lib/crypto/verify-txid";
 import { mapRpcErrorMessage } from "@/lib/pricing";
 import {
+  notifyAdminAutoDeposit,
   notifyAdminCustomerTicketReply,
   notifyAdminLowStock,
   notifyAdminNewDeposit,
@@ -200,6 +202,224 @@ export async function submitDepositAction(
   revalidatePath("/admin");
 
   return { ok: true, depositCode: data.deposit_code };
+}
+
+export async function verifyAndClaimUsdtDepositAction(
+  input: {
+    paymentMethod: AutoUsdtNetwork;
+    txid: string;
+  },
+  lang: Lang
+): Promise<
+  | {
+      ok: true;
+      alreadyCredited: boolean;
+      depositCode: string;
+      amountUsd: number;
+      netCreditUsd: number;
+      balanceUsd: number;
+    }
+  | { ok: false; error: string; retryable?: boolean }
+> {
+  const isAr = lang === "ar";
+  const ctx = await getAuthenticatedContext();
+  if (!ctx.user || !ctx.profile) {
+    return {
+      ok: false,
+      error: isAr ? "يرجى تسجيل الدخول أولاً." : "Please sign in first.",
+    };
+  }
+  if (ctx.profile.is_banned) {
+    return {
+      ok: false,
+      error: isAr ? "تم تقييد هذا الحساب." : "This account is restricted.",
+    };
+  }
+
+  if (
+    input.paymentMethod !== "usdt_trc20" &&
+    input.paymentMethod !== "usdt_bep20"
+  ) {
+    return {
+      ok: false,
+      error: isAr ? "شبكة تحقق غير صالحة." : "Unsupported network selected.",
+    };
+  }
+
+  const admin = createAdminClient();
+  const { data: method } = await admin
+    .from("payment_methods")
+    .select("*")
+    .eq("id", input.paymentMethod)
+    .maybeSingle();
+
+  if (!method || !method.is_enabled || method.mode !== "auto") {
+    return {
+      ok: false,
+      error: isAr
+        ? "هذه الشبكة غير مفعّلة حالياً في المتجر."
+        : "This deposit network is currently disabled.",
+    };
+  }
+
+  const storeAddress = (method.account_address || "").trim();
+  if (!storeAddress) {
+    return {
+      ok: false,
+      error: isAr
+        ? "لم يتم إعداد عنوان الاستلام من الإدارة بعد."
+        : "Store deposit address is not configured yet.",
+    };
+  }
+
+  const verified = await verifyUsdtDepositTx({
+    network: input.paymentMethod,
+    txid: input.txid,
+    expectedRecipientAddress: storeAddress,
+  });
+
+  if (!verified.ok) {
+    const code = verified.code;
+    if (code === "INVALID_TXID_FORMAT") {
+      return {
+        ok: false,
+        error: isAr
+          ? input.paymentMethod === "usdt_bep20"
+            ? "صيغة TXID غير صالحة — يجب أن يبدأ بـ 0x ويحتوي 64 خانة Hex."
+            : "صيغة TXID غير صالحة — تأكد من لصق رمز العملية المكون من 64 حرفاً."
+          : "Invalid TXID format for the selected network.",
+      };
+    }
+    if (code === "INVALID_STORE_WALLET") {
+      return {
+        ok: false,
+        error: isAr
+          ? "عنوان المحفظة المُعد في المتجر غير صالح. يرجى التواصل مع الدعم."
+          : "Configured store wallet address is invalid.",
+      };
+    }
+    if (
+      code === "TX_NOT_FOUND" ||
+      code === "TX_UNCONFIRMED" ||
+      code === "TX_NEED_CONFIRMATIONS" ||
+      code === "RPC_UNAVAILABLE"
+    ) {
+      return {
+        ok: false,
+        retryable: true,
+        error: isAr
+          ? "المعاملة لم تتأكد بعد على البلوكتشين (أو قيد الانتشار) — انتظر 15 إلى 30 ثانية ثم اضغط تحقق مجدداً."
+          : "Transaction is still confirming on-chain — please wait 15–30 seconds and click Verify again.",
+      };
+    }
+    if (code === "TX_FAILED") {
+      return {
+        ok: false,
+        error: isAr
+          ? "هذه العملية فشلت على الشبكة ولم يكتمل تحويل USDT."
+          : "This blockchain transaction failed and did not settle.",
+      };
+    }
+    if (code === "TX_EXPIRED_48H") {
+      return {
+        ok: false,
+        error: isAr
+          ? "انتهت مهلة التحقق التلقائي لهذه العملية (أقدم من 48 ساعة). تواصل مع الدعم."
+          : "Transaction is older than the 48-hour auto-claim window. Contact support.",
+      };
+    }
+    return {
+      ok: false,
+      error: isAr
+        ? "لم يُعثر على تحويل USDT رسمي مطابق لعنوان محفظة المتجر داخل هذه العملية."
+        : "No official USDT transfer matching the store wallet was found in this TXID.",
+    };
+  }
+
+  const minAmt = Number(method.min_deposit_usd ?? 5);
+  if (verified.amountUsd < minAmt) {
+    return {
+      ok: false,
+      error: isAr
+        ? `المبلغ المؤكد على الشبكة ($${verified.amountUsd.toFixed(2)}) أقل من الحد الأدنى المسموح ($${minAmt.toFixed(2)}).`
+        : `Confirmed on-chain amount ($${verified.amountUsd.toFixed(2)}) is below the minimum ($${minAmt.toFixed(2)}).`,
+    };
+  }
+
+  const { data: rpcResult, error: rpcErr } = await admin.rpc(
+    "system_auto_credit_deposit",
+    {
+      p_user_id: ctx.user.id,
+      p_payment_method: input.paymentMethod,
+      p_amount_usd: verified.amountUsd,
+      p_transaction_ref: verified.normalizedTxid,
+      p_verification_source:
+        input.paymentMethod === "usdt_trc20" ? "txid_trc20" : "txid_bep20",
+      p_external_reference: null,
+      p_onchain_payload: verified.onchainPayload,
+      p_user_note: "",
+    }
+  );
+
+  if (rpcErr || !rpcResult) {
+    return {
+      ok: false,
+      error: mapRpcErrorMessage(rpcErr?.message || "", lang),
+    };
+  }
+
+  const result = rpcResult as {
+    already_credited?: boolean;
+    balance_usd?: number;
+    deposit?: {
+      id?: string;
+      user_id?: string;
+      deposit_code?: string;
+      amount_usd?: number;
+      net_credit_usd?: number;
+      transaction_ref?: string;
+    };
+  };
+
+  if (
+    result.already_credited &&
+    result.deposit?.user_id &&
+    result.deposit.user_id !== ctx.user.id
+  ) {
+    return {
+      ok: false,
+      error: isAr
+        ? "رمز العملية (TXID) هذا مُستخدم ومُضاف مسبقاً."
+        : "This TXID has already been verified and claimed.",
+    };
+  }
+
+  if (!result.already_credited && result.deposit?.id) {
+    const tgRef = await notifyAdminAutoDeposit({
+      depositCode: result.deposit.deposit_code || verified.normalizedTxid.slice(0, 10),
+      userEmail: ctx.profile.email,
+      method: input.paymentMethod,
+      methodLabel:
+        input.paymentMethod === "usdt_trc20" ? "USDT TRC20" : "USDT BEP20",
+      amountUsd: Number(result.deposit.amount_usd ?? verified.amountUsd),
+      netCreditUsd: Number(result.deposit.net_credit_usd ?? verified.amountUsd),
+      transactionRef: verified.normalizedTxid,
+      verificationLabel: "تلقائي 24/7 (0% عمولة)",
+    });
+    await persistTelegramRef("deposits", result.deposit.id, tgRef);
+  }
+
+  revalidatePath("/wallet");
+  revalidatePath("/admin");
+
+  return {
+    ok: true,
+    alreadyCredited: Boolean(result.already_credited),
+    depositCode: result.deposit?.deposit_code || "",
+    amountUsd: Number(result.deposit?.amount_usd ?? verified.amountUsd),
+    netCreditUsd: Number(result.deposit?.net_credit_usd ?? verified.amountUsd),
+    balanceUsd: Number(result.balance_usd ?? ctx.profile.balance_usd),
+  };
 }
 
 export async function getReceiptSignedUrlAction(

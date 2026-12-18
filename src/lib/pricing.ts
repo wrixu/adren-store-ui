@@ -104,10 +104,40 @@ export function mapRpcErrorMessage(rawMessage: string, lang: Lang): string {
       ? "تم تقييد هذا الحساب. تواصل مع الدعم الفني."
       : "Account restricted. Please contact support.";
   }
+  if (msg.includes("ADMIN_MFA_SETUP_REQUIRED")) {
+    return isAr
+      ? "يجب تفعيل التحقق الثنائي 2FA لحساب الأدمن أولاً."
+      : "Admin must enroll and verify 2FA TOTP first.";
+  }
   if (msg.includes("ADMIN_MFA_REQUIRED")) {
     return isAr
       ? "يجب تفعيل والتحقق من رمز 2FA لحساب الأدمن أولاً."
       : "Admin 2FA verification is required.";
+  }
+  if (msg.includes("CANNOT_MODIFY_OWN_ROLE") || msg.includes("CANNOT_DEMOTE_SELF")) {
+    return isAr
+      ? "لا يمكنك تعديل أو سحب صلاحية الأدمن من حسابك الحالي."
+      : "You cannot change or revoke your own admin role.";
+  }
+  if (msg.includes("CANNOT_REMOVE_LAST_ADMIN")) {
+    return isAr
+      ? "لا يمكن سحب الصلاحية من آخر أدمن نشط في المتجر."
+      : "Cannot revoke the last remaining active admin.";
+  }
+  if (msg.includes("CANNOT_PROMOTE_BANNED_USER")) {
+    return isAr
+      ? "لا يمكن ترقية حساب محظور إلى شريك أدمن."
+      : "Cannot promote a banned account to admin.";
+  }
+  if (msg.includes("PAYMENT_METHOD_AUTO_ONLY")) {
+    return isAr
+      ? "هذه الوسيلة تدعم الشحن التلقائي الفوري 24/7 فقط."
+      : "This channel uses automated 24/7 verification only.";
+  }
+  if (msg.includes("AMOUNT_BELOW_MINIMUM")) {
+    return isAr
+      ? "المبلغ المستلم أقل من الحد الأدنى المسموح لهذه البوابة."
+      : "Received amount is below the minimum deposit threshold.";
   }
   if (msg.includes("deposits_unique_method_ref") || msg.includes("duplicate key")) {
     return isAr

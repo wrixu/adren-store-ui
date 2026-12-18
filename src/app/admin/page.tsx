@@ -19,7 +19,7 @@ export default async function AdminPage({
 }: {
   searchParams: Promise<{ tab?: string }>;
 }) {
-  await requireAdminPage();
+  const ctx = await requireAdminPage();
   const [data, params] = await Promise.all([
     getAdminDashboardData(),
     searchParams,
@@ -28,5 +28,11 @@ export default async function AdminPage({
     ? (params.tab as AdminTab)
     : "overview";
 
-  return <AdminDashboardClient data={data} initialTab={initialTab} />;
+  return (
+    <AdminDashboardClient
+      data={data}
+      initialTab={initialTab}
+      currentUserId={ctx.user!.id}
+    />
+  );
 }

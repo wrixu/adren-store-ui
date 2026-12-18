@@ -275,6 +275,40 @@ export async function notifyAdminNewDeposit(params: {
   });
 }
 
+export async function notifyAdminAutoDeposit(params: {
+  depositCode: string;
+  userEmail: string;
+  method: string;
+  methodLabel?: string;
+  amountUsd: number;
+  netCreditUsd: number;
+  transactionRef: string;
+  verificationLabel?: string;
+}): Promise<TelegramMessageRef | null> {
+  const headline =
+    params.method === "oxapay"
+      ? `⚡ <b>إيداع تلقائي عبر OxaPay (+$${params.netCreditUsd.toFixed(2)})</b>`
+      : `⚡ <b>إيداع تلقائي معتمد (+$${params.netCreditUsd.toFixed(2)})</b>`;
+
+  const lines = [
+    headline,
+    ``,
+    `<b>المرجع:</b> <code>#${escapeHtml(params.depositCode)}</code>`,
+    `<b>العميل:</b> ${escapeHtml(params.userEmail)}`,
+    `<b>الوسيلة:</b> ${escapeHtml(params.methodLabel || params.method.toUpperCase())}`,
+    `<b>المبلغ المؤكد:</b> <code>$${params.amountUsd.toFixed(2)}</code> | <b>الصافي:</b> <code>$${params.netCreditUsd.toFixed(2)}</code>`,
+    `<b>رقم العملية:</b> <code>${escapeHtml(params.transactionRef)}</code>`,
+    `<b>التحقق:</b> ${escapeHtml(params.verificationLabel || "تلقائي 24/7")}`,
+    `<b>الوقت:</b> <code>${escapeHtml(formatOpsTimestamp())}</code>`,
+  ];
+
+  return sendTelegramOpsMessage({
+    topic: "deposits",
+    adminTab: "finance",
+    html: lines.join("\n"),
+  });
+}
+
 export async function updateDepositOpsMessage(params: {
   status: "approved" | "rejected";
   depositCode: string;

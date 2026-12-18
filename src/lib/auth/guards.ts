@@ -59,11 +59,14 @@ export async function getAuthenticatedContext(): Promise<AuthContextResult> {
   return { user, profile, hasVerifiedTotp, currentAal };
 }
 
+export function isOwnerAdminEmail(email?: string | null): boolean {
+  const adminEmail = (process.env.ADMIN_EMAIL || "").trim().toLowerCase();
+  const targetEmail = (email || "").trim().toLowerCase();
+  return Boolean(adminEmail && targetEmail && adminEmail === targetEmail);
+}
+
 export function isOfficialAdminContext(ctx: AuthContextResult): boolean {
   if (!ctx.user || !ctx.profile) return false;
-  const adminEmail = (process.env.ADMIN_EMAIL || "").trim().toLowerCase();
-  const userEmail = (ctx.user.email || "").trim().toLowerCase();
-  if (!adminEmail || userEmail !== adminEmail) return false;
   return ctx.profile.role === "admin" && !ctx.profile.is_banned;
 }
 

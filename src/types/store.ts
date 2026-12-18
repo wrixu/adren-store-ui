@@ -141,6 +141,8 @@ export interface DepositRecord {
   receipt_path: string;
   user_note: string;
   status: DepositStatus;
+  verification_source?: string;
+  external_reference?: string | null;
   admin_note: string;
   rejection_reason: string;
   created_at: string;
@@ -249,5 +251,16 @@ export interface ApiKeyRecord {
   key_prefix: string;
   is_active: boolean;
   last_used_at: string | null;
+  created_at: string;
+}
+
+export interface AdminAuditLogRecord {
+  id: string;
+  actor_id: string | null;
+  actor_email: string;
+  action: string;
+  target_type: string;
+  target_id: string;
+  details: Record<string, unknown>;
   created_at: string;
 }

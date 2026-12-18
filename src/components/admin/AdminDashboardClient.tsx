@@ -37,9 +37,11 @@ type AdminTabId =
 export function AdminDashboardClient({
   data,
   initialTab = "overview",
+  currentUserId,
 }: {
   data: AdminDashboardPayload;
   initialTab?: AdminTabId;
+  currentUserId: string;
 }) {
   const { lang } = useStore();
   const isAr = lang === "ar";
@@ -203,6 +205,7 @@ export function AdminDashboardClient({
             paymentMethods={data.paymentMethods}
             settings={data.settings}
             users={data.users}
+            oxapayConfigured={data.envReadiness.oxapayConfigured}
           />
         )}
         {tab === "catalog" && (
@@ -220,6 +223,8 @@ export function AdminDashboardClient({
         {tab === "users" && (
           <AdminUsersSupportTab
             users={data.users}
+            currentUserId={currentUserId}
+            auditLogs={data.auditLogs}
             tickets={data.tickets}
             messagesByTicket={data.messagesByTicket}
             emailById={data.emailById}
