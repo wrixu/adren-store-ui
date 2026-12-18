@@ -1,9 +1,10 @@
 "use client";
 
 import React from "react";
+import Image from "next/image";
 import { motion } from "framer-motion";
 import { Plus, X, Zap } from "lucide-react";
-import { Lang, Product } from "@/types/store";
+import type { Lang, StoreProduct } from "@/types/store";
 import { BRAND_SVG_PATHS } from "./brandPaths";
 import { AnimatedPrice } from "./AnimatedNumber";
 
@@ -27,9 +28,18 @@ export const V4_VISUAL_MAP: Record<string, V4VisualConfig> = {
     badgeEn: "HOT DROP #01",
     badgeAr: "الأكثر طلباً #01",
   },
+  "free-fire": {
+    spotlightHex: "#F43F5E",
+    callout: "520",
+    subTag: "GARENA ID",
+    durationEn: "INSTANT · MENA",
+    durationAr: "فوري · MENA",
+    badgeEn: "EXPRESS ID",
+    badgeAr: "شحن فوري",
+  },
   "freefire-diamonds": {
     spotlightHex: "#F43F5E",
-    callout: "520+52",
+    callout: "520",
     subTag: "GARENA ID",
     durationEn: "INSTANT · MENA",
     durationAr: "فوري · MENA",
@@ -38,7 +48,7 @@ export const V4_VISUAL_MAP: Record<string, V4VisualConfig> = {
   },
   "mlbb-diamonds": {
     spotlightHex: "#2563EB",
-    callout: "278",
+    callout: "257",
     subTag: "ID + ZONE",
     durationEn: "10 SEC · DIRECT",
     durationAr: "10 ثوانٍ · رسمي",
@@ -46,8 +56,8 @@ export const V4_VISUAL_MAP: Record<string, V4VisualConfig> = {
     badgeAr: "سيرفر مباشر",
   },
   "jawaker-tokens": {
-    spotlightHex: "#E11D48",
-    callout: "50K",
+    spotlightHex: "#10B981",
+    callout: "10K",
     subTag: "TOKENS ID",
     durationEn: "INSTANT · VIP",
     durationAr: "فوري · VIP",
@@ -63,6 +73,15 @@ export const V4_VISUAL_MAP: Record<string, V4VisualConfig> = {
     badgeEn: "HOT DROP #02",
     badgeAr: "الأكثر طلباً #02",
   },
+  "steam-global": {
+    spotlightHex: "#66C0F4",
+    callout: "$20 USD",
+    subTag: "GLOBAL KEY",
+    durationEn: "INSTANT CODE",
+    durationAr: "كود فوري عالمي",
+    badgeEn: "GLOBAL KEY",
+    badgeAr: "مفتاح عالمي",
+  },
   "steam-wallet": {
     spotlightHex: "#66C0F4",
     callout: "$20 USD",
@@ -72,7 +91,7 @@ export const V4_VISUAL_MAP: Record<string, V4VisualConfig> = {
     badgeEn: "GLOBAL KEY",
     badgeAr: "مفتاح عالمي",
   },
-  "xbox-pass": {
+  "xbox-gamepass": {
     spotlightHex: "#22C55E",
     callout: "ULTIMATE",
     subTag: "GAME PASS",
@@ -81,7 +100,7 @@ export const V4_VISUAL_MAP: Record<string, V4VisualConfig> = {
     badgeEn: "PC + CONSOLE",
     badgeAr: "كونسول و PC",
   },
-  "valorant-card": {
+  "valorant-vp": {
     spotlightHex: "#FA4454",
     callout: "1000 VP",
     subTag: "RIOT PIN",
@@ -108,7 +127,7 @@ export const V4_VISUAL_MAP: Record<string, V4VisualConfig> = {
     badgeEn: "AI STUDIO",
     badgeAr: "ذكاء اصطناعي",
   },
-  "netflix-uhd": {
+  "netflix-4k": {
     spotlightHex: "#E50914",
     callout: "4K UHD",
     subTag: "PRIVATE PIN",
@@ -117,7 +136,7 @@ export const V4_VISUAL_MAP: Record<string, V4VisualConfig> = {
     badgeEn: "4K STREAM",
     badgeAr: "جودة 4K",
   },
-  "spotify-duo": {
+  "spotify-premium": {
     spotlightHex: "#1ED760",
     callout: "3M KEY",
     subTag: "INDIVIDUAL",
@@ -128,7 +147,7 @@ export const V4_VISUAL_MAP: Record<string, V4VisualConfig> = {
   },
   "telegram-premium": {
     spotlightHex: "#26A5E4",
-    callout: "6 MONTHS",
+    callout: "3 MONTHS",
     subTag: "DIRECT @",
     durationEn: "15 SEC · GIFT",
     durationAr: "15 ثانية · إهداء",
@@ -137,7 +156,7 @@ export const V4_VISUAL_MAP: Record<string, V4VisualConfig> = {
   },
   "telegram-stars": {
     spotlightHex: "#38BDF8",
-    callout: "500 ★",
+    callout: "250 ★",
     subTag: "TG STARS",
     durationEn: "INSTANT · @USER",
     durationAr: "فوري · عبر المعرّف",
@@ -147,31 +166,22 @@ export const V4_VISUAL_MAP: Record<string, V4VisualConfig> = {
   "discord-nitro": {
     spotlightHex: "#5865F2",
     callout: "NITRO",
-    subTag: "2 BOOSTS",
+    subTag: "MONTHLY",
     durationEn: "30 DAYS · CLAIM",
-    durationAr: "30 يوم · بوست",
+    durationAr: "30 يوم · رسمي",
     badgeEn: "NITRO PASS",
-    badgeAr: "ديسكورد بوست",
+    badgeAr: "ديسكورد نايترو",
   },
-  "tiktok-growth": {
+  "tiktok-boost": {
     spotlightHex: "#F43F5E",
-    callout: "1000",
-    subTag: "TT COINS",
-    durationEn: "2–5 MIN · @HANDLE",
-    durationAr: "2–5 دقائق · مباشر",
+    callout: "10K",
+    subTag: "TT GROWTH",
+    durationEn: "5–20 MIN · LINK",
+    durationAr: "5–20 دقيقة · مباشر",
     badgeEn: "CREATOR PACK",
-    badgeAr: "عملات تيك توك",
+    badgeAr: "باقة تيك توك",
   },
-  "usdt-voucher": {
-    spotlightHex: "#50AF95",
-    callout: "25 USDT",
-    subTag: "ZERO GAS",
-    durationEn: "AUTO VOUCHER",
-    durationAr: "قسيمة فورية",
-    badgeEn: "ZERO FEE",
-    badgeAr: "بدون عمولة",
-  },
-  "adren-wallet-card": {
+  "adren-gift-balance": {
     spotlightHex: "#10B981",
     callout: "$25",
     subTag: "VAULT CARD",
@@ -180,29 +190,27 @@ export const V4_VISUAL_MAP: Record<string, V4VisualConfig> = {
     badgeEn: "ADREN PASS",
     badgeAr: "بطاقة أدرين",
   },
-  "perplexity-vault": {
-    spotlightHex: "#52525B",
-    callout: "1 YEAR",
-    subTag: "PRO VAULT",
-    durationEn: "365 DAYS · AI",
-    durationAr: "سنة كاملة · AI",
-    badgeEn: "RESTOCKING",
-    badgeAr: "قريباً",
-  },
 };
 
-export function getVisualConfig(productId: string): V4VisualConfig {
-  return (
-    V4_VISUAL_MAP[productId] || {
-      spotlightHex: "#10B981",
-      callout: "PASS",
-      subTag: "DIGITAL",
-      durationEn: "INSTANT",
-      durationAr: "فوري",
-      badgeEn: "FEATURED",
-      badgeAr: "مميز",
-    }
-  );
+export function getVisualConfig(
+  slug: string,
+  product?: StoreProduct
+): V4VisualConfig {
+  const mapped = V4_VISUAL_MAP[slug];
+  if (mapped) return mapped;
+
+  const defaultPkg =
+    product?.packages.find((pk) => pk.is_popular) || product?.packages[0];
+
+  return {
+    spotlightHex: product?.accent_hex || "#10B981",
+    callout: defaultPkg?.label_en || "PASS",
+    subTag: product?.brand_tag || "DIGITAL",
+    durationEn: product?.delivery_speed_en || "INSTANT",
+    durationAr: product?.delivery_speed_ar || "فوري",
+    badgeEn: product?.brand_tag || "FEATURED",
+    badgeAr: product?.brand_tag || "مميز",
+  };
 }
 
 export const V4_CARD_ITEM_VARIANTS = {
@@ -215,31 +223,44 @@ export const V4_CARD_ITEM_VARIANTS = {
 };
 
 export function V4BrandEmblem({
-  productId,
+  productSlug,
+  imageUrl,
   size = 28,
 }: {
-  productId: string;
+  productSlug: string;
+  imageUrl?: string;
   size?: number;
 }) {
   const pathMap: Record<string, string> = {
     "pubg-uc": BRAND_SVG_PATHS.pubg,
     "psn-us": BRAND_SVG_PATHS.playstation,
+    "steam-global": BRAND_SVG_PATHS.steam,
     "steam-wallet": BRAND_SVG_PATHS.steam,
-    "xbox-pass": BRAND_SVG_PATHS.xbox,
-    "valorant-card": BRAND_SVG_PATHS.valorant,
+    "xbox-gamepass": BRAND_SVG_PATHS.xbox,
+    "valorant-vp": BRAND_SVG_PATHS.valorant,
     "chatgpt-plus": BRAND_SVG_PATHS.openai,
     "claude-pro": BRAND_SVG_PATHS.claude,
-    "netflix-uhd": BRAND_SVG_PATHS.netflix,
-    "spotify-duo": BRAND_SVG_PATHS.spotify,
+    "netflix-4k": BRAND_SVG_PATHS.netflix,
+    "spotify-premium": BRAND_SVG_PATHS.spotify,
     "telegram-premium": BRAND_SVG_PATHS.telegram,
     "telegram-stars": BRAND_SVG_PATHS.telegram,
     "discord-nitro": BRAND_SVG_PATHS.discord,
-    "tiktok-growth": BRAND_SVG_PATHS.tiktok,
-    "usdt-voucher": BRAND_SVG_PATHS.tether,
-    "perplexity-vault": BRAND_SVG_PATHS.perplexity,
+    "tiktok-boost": BRAND_SVG_PATHS.tiktok,
   };
 
-  const svgPath = pathMap[productId];
+  if (imageUrl && imageUrl.startsWith("http")) {
+    return (
+      <Image
+        src={imageUrl}
+        alt={productSlug}
+        width={size}
+        height={size}
+        className="object-contain rounded-lg"
+      />
+    );
+  }
+
+  const svgPath = pathMap[productSlug];
   if (svgPath) {
     return (
       <svg
@@ -255,7 +276,7 @@ export function V4BrandEmblem({
     );
   }
 
-  if (productId === "freefire-diamonds") {
+  if (productSlug === "free-fire" || productSlug === "freefire-diamonds") {
     return (
       <span
         dir="ltr"
@@ -266,7 +287,7 @@ export function V4BrandEmblem({
       </span>
     );
   }
-  if (productId === "mlbb-diamonds") {
+  if (productSlug === "mlbb-diamonds") {
     return (
       <span
         dir="ltr"
@@ -277,7 +298,7 @@ export function V4BrandEmblem({
       </span>
     );
   }
-  if (productId === "jawaker-tokens") {
+  if (productSlug === "jawaker-tokens") {
     return (
       <span
         dir="ltr"
@@ -298,7 +319,7 @@ export function V4BrandEmblem({
 }
 
 interface ObsidianSpotlightProps {
-  product: Product;
+  product: StoreProduct;
   lang: Lang;
   outOfStock?: boolean;
   overrideCallout?: string;
@@ -306,9 +327,6 @@ interface ObsidianSpotlightProps {
   showcaseMode?: boolean;
 }
 
-/**
- * Pure Obsidian Black spotlight stage with hover/focus brand top-glow intensification.
- */
 export function V4ObsidianStage({
   product,
   lang,
@@ -317,22 +335,22 @@ export function V4ObsidianStage({
   overrideStock,
   showcaseMode = false,
 }: ObsidianSpotlightProps) {
-  const cfg = getVisualConfig(product.id);
+  const cfg = getVisualConfig(product.slug, product);
   const defaultPkg =
-    product.packages.find((pk) => pk.id === product.defaultPackageId) ||
-    product.packages[0];
-  const stockCount = outOfStock ? 0 : overrideStock ?? defaultPkg.stock;
-  const isLowStock = stockCount > 0 && stockCount <= 25;
+    product.packages.find((pk) => pk.is_popular) || product.packages[0];
+  const stockCount = outOfStock
+    ? 0
+    : overrideStock ?? defaultPkg?.available_stock ?? 0;
+  const isLowStock = stockCount > 0 && stockCount <= 10;
   const headline = overrideCallout || cfg.callout;
   const glowColor = outOfStock ? "#3F3F46" : cfg.spotlightHex;
 
   return (
     <div
-      className={`relative overflow-hidden select-none bg-[#0B0B0F] ${
-        showcaseMode ? "rounded-2xl border border-white/12" : "rounded-t-2xl"
+      className={`relative overflow-hidden select-none bg-[#07070A] ${
+        showcaseMode ? "rounded-2xl border border-white/10" : ""
       }`}
     >
-      {/* Top 1px brand specular rim line */}
       <div
         className="h-[1.5px] w-full"
         style={{
@@ -340,7 +358,6 @@ export function V4ObsidianStage({
         }}
       />
 
-      {/* Base radial brand spotlight */}
       <div
         className="absolute inset-0 pointer-events-none"
         style={{
@@ -348,7 +365,6 @@ export function V4ObsidianStage({
         }}
       />
 
-      {/* Subtle cropped corner brand watermark */}
       <div
         aria-hidden="true"
         className="absolute inset-0 overflow-hidden pointer-events-none select-none"
@@ -357,39 +373,42 @@ export function V4ObsidianStage({
           className="absolute -bottom-5 -end-5 opacity-[0.045] rotate-[-14deg]"
           style={{ color: outOfStock ? "#71717A" : glowColor }}
         >
-          <V4BrandEmblem productId={product.id} size={94} />
+          <V4BrandEmblem
+            productSlug={product.slug}
+            imageUrl={product.image_url}
+            size={94}
+          />
         </div>
       </div>
 
-      {/* Hover/focus radial brand intensification */}
-      {!showcaseMode && !outOfStock && (
+      {!outOfStock && (
         <div
-          className="absolute inset-0 pointer-events-none opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-200"
+          className="hidden md:block absolute inset-0 pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-300"
           style={{
-            background: `radial-gradient(ellipse 95% 85% at 50% 0%, ${glowColor}55 0%, ${glowColor}1A 55%, transparent 85%)`,
+            background: `radial-gradient(ellipse 90% 80% at 50% -5%, ${glowColor}42 0%, transparent 72%)`,
           }}
         />
       )}
 
-      <div className={`relative z-10 ${showcaseMode ? "p-5" : "p-3 sm:p-3.5"}`}>
+      <div
+        className={`relative z-10 flex flex-col justify-between ${
+          showcaseMode ? "p-5 min-h-[175px]" : "p-3.5 sm:p-4 min-h-[146px]"
+        }`}
+      >
         {!showcaseMode && (
-          <div className="flex items-center justify-between gap-1.5 mb-3">
+          <div className="flex items-center justify-between gap-1.5">
             <span
               className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-medium border ${
                 outOfStock
                   ? "bg-rose-950/80 border-rose-500/30 text-rose-300"
                   : isLowStock
-                  ? "bg-black/55 border-rose-500/35 text-rose-300"
+                  ? "bg-rose-950/60 border-rose-500/35 text-rose-300"
                   : "bg-black/55 border-white/10 text-zinc-200"
               }`}
             >
               <span
                 className={`w-1.5 h-1.5 rounded-full ${
-                  outOfStock
-                    ? "bg-rose-400"
-                    : isLowStock
-                    ? "bg-rose-400"
-                    : "bg-emerald-400"
+                  outOfStock || isLowStock ? "bg-rose-400" : "bg-emerald-400"
                 }`}
               />
               <span className="tabular-nums">
@@ -405,7 +424,13 @@ export function V4ObsidianStage({
               <span className="inline-flex items-center gap-0.5 rounded-full bg-black/55 border border-white/10 px-1.5 py-0.5 text-[9px] font-mono text-zinc-300">
                 <Zap className="w-2.5 h-2.5 text-emerald-400" />
                 <span className="hidden sm:inline">
-                  {lang === "ar" ? "فوري" : "FAST"}
+                  {product.delivery_type === "digital_code"
+                    ? lang === "ar"
+                      ? "كود آلي"
+                      : "KEY"
+                    : lang === "ar"
+                    ? "فوري"
+                    : "FAST"}
                 </span>
               </span>
             )}
@@ -428,7 +453,8 @@ export function V4ObsidianStage({
             }}
           >
             <V4BrandEmblem
-              productId={product.id}
+              productSlug={product.slug}
+              imageUrl={product.image_url}
               size={showcaseMode ? 32 : 26}
             />
           </div>
@@ -461,9 +487,6 @@ export function V4ObsidianStage({
   );
 }
 
-/**
- * Tactile Obsidian Product Card with Framer Motion press physics & rolling price counter.
- */
 export function V4CollectibleCard({
   product,
   lang,
@@ -472,7 +495,7 @@ export function V4CollectibleCard({
   outOfStock = false,
   onSelect,
 }: {
-  product: Product;
+  product: StoreProduct;
   lang: Lang;
   priceUsd: number;
   currency: "USD" | "SYP";
@@ -503,10 +526,9 @@ export function V4CollectibleCard({
         outOfStock={outOfStock}
       />
 
-      {/* Obsidian Bottom Dock */}
       <div className="p-3 sm:p-3.5 border-t border-white/[0.06] bg-[#0E0E13] flex flex-col justify-between gap-2.5 flex-1">
         <h3 className="text-xs sm:text-[13px] font-medium text-zinc-200 line-clamp-2 leading-snug min-h-[2.2rem]">
-          {lang === "ar" ? product.nameAr : product.nameEn}
+          {lang === "ar" ? product.name_ar : product.name_en}
         </h3>
 
         <div className="flex items-center justify-between gap-1.5 pt-0.5">
@@ -570,16 +592,15 @@ export function V4ListRow({
   outOfStock = false,
   onSelect,
 }: {
-  product: Product;
+  product: StoreProduct;
   lang: Lang;
   priceUsd: number;
   outOfStock?: boolean;
   onSelect: () => void;
 }) {
-  const cfg = getVisualConfig(product.id);
+  const cfg = getVisualConfig(product.slug, product);
   const defaultPkg =
-    product.packages.find((pk) => pk.id === product.defaultPackageId) ||
-    product.packages[0];
+    product.packages.find((pk) => pk.is_popular) || product.packages[0];
 
   return (
     <motion.div
@@ -607,11 +628,15 @@ export function V4ListRow({
               : `radial-gradient(circle at 50% 0%, ${cfg.spotlightHex}40, #111117 75%)`,
           }}
         >
-          <V4BrandEmblem productId={product.id} size={22} />
+          <V4BrandEmblem
+            productSlug={product.slug}
+            imageUrl={product.image_url}
+            size={22}
+          />
         </div>
         <div className="min-w-0">
-          <h3 className="text-xs sm:text-sm font-semibold text-white truncate">
-            {lang === "ar" ? product.nameAr : product.nameEn}
+          <h3 className="text-xs sm:text-sm font-semibold text-white line-clamp-2 leading-snug">
+            {lang === "ar" ? product.name_ar : product.name_en}
           </h3>
           <div className="flex items-center gap-2 mt-0.5 text-[11px]">
             <span
@@ -626,20 +651,24 @@ export function V4ListRow({
                   ? "نفد المخزون"
                   : "Out of stock"
                 : lang === "ar"
-                ? `متوفر (${defaultPkg.stock})`
-                : `In stock (${defaultPkg.stock})`}
+                ? `متوفر (${defaultPkg?.available_stock ?? 0})`
+                : `In stock (${defaultPkg?.available_stock ?? 0})`}
             </span>
-            <span className="text-zinc-600">·</span>
-            <span
-              dir={
-                lang === "ar" && /[\u0600-\u06FF]/.test(defaultPkg.labelAr)
-                  ? "rtl"
-                  : "ltr"
-              }
-              className="text-zinc-400 truncate inline-block"
-            >
-              {lang === "ar" ? defaultPkg.labelAr : defaultPkg.labelEn}
-            </span>
+            {defaultPkg && (
+              <>
+                <span className="text-zinc-600">·</span>
+                <span
+                  dir={
+                    lang === "ar" && /[\u0600-\u06FF]/.test(defaultPkg.label_ar)
+                      ? "rtl"
+                      : "ltr"
+                  }
+                  className="text-zinc-400 truncate inline-block"
+                >
+                  {lang === "ar" ? defaultPkg.label_ar : defaultPkg.label_en}
+                </span>
+              </>
+            )}
           </div>
         </div>
       </div>

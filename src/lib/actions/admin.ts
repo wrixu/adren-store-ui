@@ -1,0 +1,729 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { assertAdminAction } from "@/lib/auth/guards";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { mapRpcErrorMessage } from "@/lib/pricing";
+import type {
+  DeliveryType,
+  FaqItem,
+  Lang,
+  ProductCustomField,
+  VipTier,
+} from "@/types/store";
+
+export async function adminUpdateOrderStatusAction(
+  orderId: string,
+  newStatus: "processing" | "completed" | "rejected",
+  note: string,
+  lang: Lang
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    await assertAdminAction();
+  } catch (err) {
+    return {
+      ok: false,
+      error: mapRpcErrorMessage((err as Error).message, lang),
+    };
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const { error } = await supabase.rpc("update_order_status", {
+    p_order_id: orderId,
+    p_new_status: newStatus,
+    p_note: note,
+  });
+
+  if (error) {
+    return { ok: false, error: mapRpcErrorMessage(error.message, lang) };
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/orders");
+  revalidatePath("/wallet");
+  revalidatePath("/");
+  return { ok: true };
+}
+
+export async function adminApproveDepositAction(
+  depositId: string,
+  adminNote: string,
+  lang: Lang
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    await assertAdminAction();
+  } catch (err) {
+    return {
+      ok: false,
+      error: mapRpcErrorMessage((err as Error).message, lang),
+    };
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const { error } = await supabase.rpc("approve_deposit", {
+    p_deposit_id: depositId,
+    p_admin_note: adminNote,
+  });
+
+  if (error) {
+    return { ok: false, error: mapRpcErrorMessage(error.message, lang) };
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/wallet");
+  return { ok: true };
+}
+
+export async function adminRejectDepositAction(
+  depositId: string,
+  reason: string,
+  lang: Lang
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    await assertAdminAction();
+  } catch (err) {
+    return {
+      ok: false,
+      error: mapRpcErrorMessage((err as Error).message, lang),
+    };
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const { error } = await supabase.rpc("reject_deposit", {
+    p_deposit_id: depositId,
+    p_rejection_reason: reason,
+  });
+
+  if (error) {
+    return { ok: false, error: mapRpcErrorMessage(error.message, lang) };
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/wallet");
+  return { ok: true };
+}
+
+export async function adminAdjustUserBalanceAction(
+  targetUserId: string,
+  amountUsd: number,
+  reason: string,
+  lang: Lang
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    await assertAdminAction();
+  } catch (err) {
+    return {
+      ok: false,
+      error: mapRpcErrorMessage((err as Error).message, lang),
+    };
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const { error } = await supabase.rpc("admin_adjust_balance", {
+    p_target_user_id: targetUserId,
+    p_amount_usd: Number(amountUsd),
+    p_reason: reason,
+  });
+
+  if (error) {
+    return { ok: false, error: mapRpcErrorMessage(error.message, lang) };
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/wallet");
+  return { ok: true };
+}
+
+export async function adminUpdateUserProfileAction(
+  targetUserId: string,
+  input: {
+    vipTier: VipTier;
+    vipDiscountPercent: number;
+    isBanned: boolean;
+  },
+  lang: Lang
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const ctx = await assertAdminAction();
+    if (ctx.user?.id === targetUserId && input.isBanned) {
+      return {
+        ok: false,
+        error:
+          lang === "ar"
+            ? "لا يمكنك حظر حساب الأدمن الخاص بك."
+            : "Cannot ban your own admin account.",
+      };
+    }
+  } catch (err) {
+    return {
+      ok: false,
+      error: mapRpcErrorMessage((err as Error).message, lang),
+    };
+  }
+
+  const admin = createAdminClient();
+  const { error } = await admin
+    .from("profiles")
+    .update({
+      vip_tier: input.vipTier,
+      vip_discount_percent: Math.min(
+        50,
+        Math.max(0, Number(input.vipDiscountPercent || 0))
+      ),
+      is_banned: Boolean(input.isBanned),
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", targetUserId);
+
+  if (error) {
+    return { ok: false, error: mapRpcErrorMessage(error.message, lang) };
+  }
+
+  revalidatePath("/admin");
+  return { ok: true };
+}
+
+export async function adminRevokeUserApiKeyAction(
+  keyId: string,
+  lang: Lang
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    await assertAdminAction();
+  } catch (err) {
+    return {
+      ok: false,
+      error: mapRpcErrorMessage((err as Error).message, lang),
+    };
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const { error } = await supabase
+    .from("api_keys")
+    .update({ is_active: false })
+    .eq("id", keyId);
+
+  if (error) {
+    return { ok: false, error: mapRpcErrorMessage(error.message, lang) };
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/account");
+  return { ok: true };
+}
+
+export async function adminUpdatePaymentMethodAction(
+  input: {
+    id: string;
+    accountAddress: string;
+    accountLabelAr: string;
+    accountLabelEn: string;
+    instructionsAr: string;
+    instructionsEn: string;
+    feePercent: number;
+    bonusPercent: number;
+    minDepositUsd: number;
+    maxDepositUsd: number;
+    isEnabled: boolean;
+  },
+  lang: Lang
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    await assertAdminAction();
+  } catch (err) {
+    return {
+      ok: false,
+      error: mapRpcErrorMessage((err as Error).message, lang),
+    };
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const { error } = await supabase
+    .from("payment_methods")
+    .update({
+      account_address: input.accountAddress.trim(),
+      account_label_ar: input.accountLabelAr.trim(),
+      account_label_en: input.accountLabelEn.trim(),
+      instructions_ar: input.instructionsAr.trim(),
+      instructions_en: input.instructionsEn.trim(),
+      fee_percent: Math.min(50, Math.max(0, Number(input.feePercent || 0))),
+      bonus_percent: Math.min(50, Math.max(0, Number(input.bonusPercent || 0))),
+      min_deposit_usd: Math.max(0.5, Number(input.minDepositUsd || 1)),
+      max_deposit_usd: Math.max(1, Number(input.maxDepositUsd || 5000)),
+      is_enabled: Boolean(input.isEnabled),
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", input.id);
+
+  if (error) {
+    return { ok: false, error: mapRpcErrorMessage(error.message, lang) };
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/wallet");
+  return { ok: true };
+}
+
+export async function adminUpdateStoreSettingsAction(
+  input: {
+    usdToSypRate: number;
+    heroTitleAr: string;
+    heroTitleEn: string;
+    heroSubtitleAr: string;
+    heroSubtitleEn: string;
+    promoBannerEnabled: boolean;
+    promoBannerTextAr: string;
+    promoBannerTextEn: string;
+    liveTickerEnabled: boolean;
+    telegramSupportUrl: string;
+    whatsappSupportNumber: string;
+    termsAr: string;
+    termsEn: string;
+    refundAr: string;
+    refundEn: string;
+    faqContent: FaqItem[];
+  },
+  lang: Lang
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    await assertAdminAction();
+  } catch (err) {
+    return {
+      ok: false,
+      error: mapRpcErrorMessage((err as Error).message, lang),
+    };
+  }
+
+  if (Number(input.usdToSypRate) <= 0) {
+    return {
+      ok: false,
+      error: lang === "ar" ? "سعر الصرف غير صالح." : "Invalid exchange rate.",
+    };
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const { error } = await supabase
+    .from("store_settings")
+    .update({
+      usd_to_syp_rate: Number(input.usdToSypRate),
+      hero_banner_title_ar: input.heroTitleAr.trim(),
+      hero_banner_title_en: input.heroTitleEn.trim(),
+      hero_banner_subtitle_ar: input.heroSubtitleAr.trim(),
+      hero_banner_subtitle_en: input.heroSubtitleEn.trim(),
+      promo_banner_enabled: Boolean(input.promoBannerEnabled),
+      promo_banner_text_ar: input.promoBannerTextAr.trim(),
+      promo_banner_text_en: input.promoBannerTextEn.trim(),
+      live_ticker_enabled: Boolean(input.liveTickerEnabled),
+      telegram_support_url: input.telegramSupportUrl.trim(),
+      whatsapp_support_number: input.whatsappSupportNumber.trim(),
+      terms_content_ar: input.termsAr.trim(),
+      terms_content_en: input.termsEn.trim(),
+      refund_policy_ar: input.refundAr.trim(),
+      refund_policy_en: input.refundEn.trim(),
+      faq_content: input.faqContent,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", 1);
+
+  if (error) {
+    return { ok: false, error: mapRpcErrorMessage(error.message, lang) };
+  }
+
+  revalidatePath("/");
+  revalidatePath("/wallet");
+  revalidatePath("/support");
+  revalidatePath("/faq");
+  revalidatePath("/terms");
+  revalidatePath("/refund-policy");
+  revalidatePath("/admin");
+  return { ok: true };
+}
+
+export async function adminUpsertCategoryAction(
+  input: {
+    id?: string;
+    slug: string;
+    nameAr: string;
+    nameEn: string;
+    sortOrder: number;
+    isActive: boolean;
+  },
+  lang: Lang
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    await assertAdminAction();
+  } catch (err) {
+    return {
+      ok: false,
+      error: mapRpcErrorMessage((err as Error).message, lang),
+    };
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const payload = {
+    slug: input.slug.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "_"),
+    name_ar: input.nameAr.trim(),
+    name_en: input.nameEn.trim(),
+    sort_order: Number(input.sortOrder || 0),
+    is_active: Boolean(input.isActive),
+  };
+
+  const query = input.id
+    ? supabase.from("categories").update(payload).eq("id", input.id)
+    : supabase.from("categories").insert(payload);
+
+  const { error } = await query;
+  if (error) {
+    return { ok: false, error: mapRpcErrorMessage(error.message, lang) };
+  }
+
+  revalidatePath("/");
+  revalidatePath("/admin");
+  return { ok: true };
+}
+
+export async function adminUploadProductImageAction(
+  formData: FormData,
+  lang: Lang
+): Promise<{ ok: true; publicUrl: string } | { ok: false; error: string }> {
+  try {
+    await assertAdminAction();
+  } catch (err) {
+    return {
+      ok: false,
+      error: mapRpcErrorMessage((err as Error).message, lang),
+    };
+  }
+
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0) {
+    return {
+      ok: false,
+      error: lang === "ar" ? "يرجى اختيار ملف صورة صالح." : "Please select a valid image.",
+    };
+  }
+
+  const allowedTypes = [
+    "image/png",
+    "image/jpeg",
+    "image/webp",
+    "image/svg+xml",
+  ];
+  if (!allowedTypes.includes(file.type) || file.size > 5 * 1024 * 1024) {
+    return {
+      ok: false,
+      error:
+        lang === "ar"
+          ? "الصيغة المسموحة PNG/JPG/WEBP/SVG بحد أقصى 5MB."
+          : "Allowed formats: PNG/JPG/WEBP/SVG up to 5MB.",
+    };
+  }
+
+  const ext = file.name.split(".").pop()?.toLowerCase() || "png";
+  const path = `catalog/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
+  const buffer = Buffer.from(await file.arrayBuffer());
+
+  const admin = createAdminClient();
+  const { error } = await admin.storage
+    .from("product-images")
+    .upload(path, buffer, {
+      contentType: file.type,
+      upsert: false,
+    });
+
+  if (error) {
+    return { ok: false, error: error.message };
+  }
+
+  const { data } = admin.storage.from("product-images").getPublicUrl(path);
+  return { ok: true, publicUrl: data.publicUrl };
+}
+
+export async function adminUpsertProductAction(
+  input: {
+    id?: string;
+    slug: string;
+    categoryId: string;
+    nameAr: string;
+    nameEn: string;
+    brandTag: string;
+    subtitleAr: string;
+    subtitleEn: string;
+    deliveryType: DeliveryType;
+    deliverySpeedAr: string;
+    deliverySpeedEn: string;
+    imageUrl: string;
+    accentHex: string;
+    surfaceTint: string;
+    customFields: ProductCustomField[];
+    isFeatured: boolean;
+    isBestSeller: boolean;
+    isActive: boolean;
+    sortOrder: number;
+  },
+  lang: Lang
+): Promise<{ ok: true; productId: string } | { ok: false; error: string }> {
+  try {
+    await assertAdminAction();
+  } catch (err) {
+    return {
+      ok: false,
+      error: mapRpcErrorMessage((err as Error).message, lang),
+    };
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const payload = {
+    slug: input.slug.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "-"),
+    category_id: input.categoryId,
+    name_ar: input.nameAr.trim(),
+    name_en: input.nameEn.trim(),
+    brand_tag: input.brandTag.trim().toUpperCase(),
+    subtitle_ar: input.subtitleAr.trim(),
+    subtitle_en: input.subtitleEn.trim(),
+    delivery_type: input.deliveryType,
+    delivery_speed_ar: input.deliverySpeedAr.trim(),
+    delivery_speed_en: input.deliverySpeedEn.trim(),
+    image_url: input.imageUrl.trim(),
+    accent_hex: input.accentHex.trim() || "#10B981",
+    surface_tint: input.surfaceTint.trim() || "#121821",
+    custom_fields: input.customFields,
+    is_featured: Boolean(input.isFeatured),
+    is_best_seller: Boolean(input.isBestSeller),
+    is_active: Boolean(input.isActive),
+    sort_order: Number(input.sortOrder || 0),
+    updated_at: new Date().toISOString(),
+  };
+
+  const { data, error } = input.id
+    ? await supabase
+        .from("products")
+        .update(payload)
+        .eq("id", input.id)
+        .select("id")
+        .single()
+    : await supabase.from("products").insert(payload).select("id").single();
+
+  if (error || !data) {
+    return { ok: false, error: mapRpcErrorMessage(error?.message || "", lang) };
+  }
+
+  revalidatePath("/");
+  revalidatePath("/admin");
+  return { ok: true, productId: data.id };
+}
+
+export async function adminUpsertPackageAction(
+  input: {
+    id?: string;
+    productId: string;
+    slug: string;
+    labelAr: string;
+    labelEn: string;
+    priceUsd: number;
+    silverPriceUsd: number | null;
+    noirPriceUsd: number | null;
+    costUsd: number;
+    manualStock: number;
+    lowStockThreshold: number;
+    isPopular: boolean;
+    isActive: boolean;
+    sortOrder: number;
+  },
+  lang: Lang
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    await assertAdminAction();
+  } catch (err) {
+    return {
+      ok: false,
+      error: mapRpcErrorMessage((err as Error).message, lang),
+    };
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const payload = {
+    product_id: input.productId,
+    slug: input.slug.trim().toLowerCase().replace(/[^a-z0-9_-]/g, "-"),
+    label_ar: input.labelAr.trim(),
+    label_en: input.labelEn.trim(),
+    price_usd: Number(input.priceUsd),
+    silver_price_usd:
+      input.silverPriceUsd && input.silverPriceUsd > 0
+        ? Number(input.silverPriceUsd)
+        : null,
+    noir_price_usd:
+      input.noirPriceUsd && input.noirPriceUsd > 0
+        ? Number(input.noirPriceUsd)
+        : null,
+    manual_stock: Math.max(0, Math.floor(Number(input.manualStock || 0))),
+    low_stock_threshold: Math.max(
+      0,
+      Math.floor(Number(input.lowStockThreshold || 5))
+    ),
+    is_popular: Boolean(input.isPopular),
+    is_active: Boolean(input.isActive),
+    sort_order: Number(input.sortOrder || 0),
+  };
+
+  const { data, error } = input.id
+    ? await supabase
+        .from("product_packages")
+        .update(payload)
+        .eq("id", input.id)
+        .select("id")
+        .single()
+    : await supabase.from("product_packages").insert(payload).select("id").single();
+
+  if (error || !data) {
+    return { ok: false, error: mapRpcErrorMessage(error?.message || "", lang) };
+  }
+
+  const { error: costErr } = await supabase.from("product_package_costs").upsert({
+    package_id: data.id,
+    cost_usd: Math.max(0, Number(input.costUsd || 0)),
+    updated_at: new Date().toISOString(),
+  });
+
+  if (costErr) {
+    return { ok: false, error: mapRpcErrorMessage(costErr.message, lang) };
+  }
+
+  revalidatePath("/");
+  revalidatePath("/admin");
+  return { ok: true };
+}
+
+export async function adminBulkAddCodesAction(
+  packageId: string,
+  rawLines: string,
+  lang: Lang
+): Promise<
+  { ok: true; added: number; skipped: number } | { ok: false; error: string }
+> {
+  try {
+    await assertAdminAction();
+  } catch (err) {
+    return {
+      ok: false,
+      error: mapRpcErrorMessage((err as Error).message, lang),
+    };
+  }
+
+  const uniqueCodes = Array.from(
+    new Set(
+      rawLines
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter((line) => line.length >= 3)
+    )
+  );
+
+  if (uniqueCodes.length === 0) {
+    return {
+      ok: false,
+      error:
+        lang === "ar"
+          ? "لم يتم العثور على أكواد صالحة (3 أحرف على الأقل لكل سطر)."
+          : "No valid codes found (minimum 3 characters per line).",
+    };
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const rows = uniqueCodes.map((code) => ({
+    package_id: packageId,
+    code,
+    status: "available",
+  }));
+
+  const { data, error } = await supabase
+    .from("digital_codes")
+    .upsert(rows, { onConflict: "package_id,code", ignoreDuplicates: true })
+    .select("id");
+
+  if (error) {
+    return { ok: false, error: mapRpcErrorMessage(error.message, lang) };
+  }
+
+  const added = data?.length ?? 0;
+  const skipped = uniqueCodes.length - added;
+
+  revalidatePath("/admin");
+  revalidatePath("/");
+  return { ok: true, added, skipped };
+}
+
+export async function adminRevokeDigitalCodeAction(
+  codeId: string,
+  lang: Lang
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    await assertAdminAction();
+  } catch (err) {
+    return {
+      ok: false,
+      error: mapRpcErrorMessage((err as Error).message, lang),
+    };
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const { error } = await supabase
+    .from("digital_codes")
+    .update({ status: "revoked" })
+    .eq("id", codeId)
+    .eq("status", "available");
+
+  if (error) {
+    return { ok: false, error: mapRpcErrorMessage(error.message, lang) };
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/");
+  return { ok: true };
+}
+
+export async function adminReplyTicketAction(
+  ticketId: string,
+  message: string,
+  newStatus: "answered" | "closed",
+  lang: Lang
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  let adminId = "";
+  try {
+    const ctx = await assertAdminAction();
+    adminId = ctx.user!.id;
+  } catch (err) {
+    return {
+      ok: false,
+      error: mapRpcErrorMessage((err as Error).message, lang),
+    };
+  }
+
+  const cleanMsg = message.trim();
+  const supabase = await createServerSupabaseClient();
+
+  if (cleanMsg) {
+    const { error: msgErr } = await supabase.from("support_messages").insert({
+      ticket_id: ticketId,
+      sender_id: adminId,
+      sender_role: "admin",
+      message: cleanMsg.slice(0, 2000),
+    });
+    if (msgErr) {
+      return { ok: false, error: mapRpcErrorMessage(msgErr.message, lang) };
+    }
+  }
+
+  const { error: ticketErr } = await supabase
+    .from("support_tickets")
+    .update({ status: newStatus, updated_at: new Date().toISOString() })
+    .eq("id", ticketId);
+
+  if (ticketErr) {
+    return { ok: false, error: mapRpcErrorMessage(ticketErr.message, lang) };
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/support");
+  return { ok: true };
+}

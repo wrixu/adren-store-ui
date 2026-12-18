@@ -1,10 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowUpRight,
   CheckCircle2,
+  Loader2,
+  LogIn,
   Minus,
   Plus,
   ShieldCheck,
@@ -13,9 +16,12 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { PAYMENT_METHODS } from "@/data/mockData";
 import { useStore } from "@/context/StoreContext";
-import type { OrderRecord, PaymentMethodId } from "@/types/store";
+import { getEffectiveUnitPrice } from "@/lib/pricing";
+import {
+  checkoutItemsAction,
+  type PlacedOrderResultItem,
+} from "@/lib/actions/store";
 import { AnimatedPrice } from "@/components/v4/AnimatedNumber";
 import { V4BrandEmblem } from "@/components/v4/V4BrandArtwork";
 import { VoucherKeyStub } from "@/components/v4/VoucherKeyStub";
@@ -26,20 +32,35 @@ interface V4BagDrawerProps {
   onOpenOrders?: () => void;
 }
 
-export function V4BagDrawer({ open, onClose, onOpenOrders }: V4BagDrawerProps) {
+export function V4BagDrawer({
+  open,
+  onClose,
+  onOpenOrders,
+}: V4BagDrawerProps) {
   const {
     lang,
+    user,
+    profile,
     bag,
     updateBagQty,
     removeFromBag,
     clearBag,
-    checkoutBag,
     walletBalanceUsd,
+    refreshProfile,
+    openAuthModal,
+    showToast,
   } = useStore();
 
   const isAr = lang === "ar";
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethodId>("wallet");
-  const [completedOrders, setCompletedOrders] = useState<OrderRecord[] | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [completedOrders, setCompletedOrders] = useState<
+    PlacedOrderResultItem[] | null
+  >(null);
+  const [idempotencyKey, setIdempotencyKey] = useState(() =>
+    typeof crypto !== "undefined" && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `bag_${Date.now()}_${Math.random().toString(36).slice(2)}`
+  );
 
   useEffect(() => {
     if (!open) return;
@@ -61,27 +82,48 @@ export function V4BagDrawer({ open, onClose, onOpenOrders }: V4BagDrawerProps) {
   };
 
   const totalCount = bag.reduce((sum, item) => sum + item.quantity, 0);
-  const subtotalUsd = bag.reduce(
-    (sum, item) => sum + Number((item.pkg.priceUsd * item.quantity).toFixed(2)),
-    0
-  );
+  const totalDueUsd = bag.reduce((sum, item) => {
+    const unit = getEffectiveUnitPrice(item.pkg, profile);
+    return sum + Number((unit * item.quantity).toFixed(4));
+  }, 0);
+  const insufficientWallet = Boolean(user && totalDueUsd > walletBalanceUsd);
 
-  const selectedMethod = PAYMENT_METHODS.find((m) => m.id === paymentMethod);
-  const feeMultiplier = selectedMethod ? 1 + selectedMethod.feePercent / 100 : 1;
-  const totalDueUsd = bag.reduce(
-    (sum, item) =>
-      sum + Number((item.pkg.priceUsd * item.quantity * feeMultiplier).toFixed(2)),
-    0
-  );
-  const feeUsd = Math.max(0, Number((totalDueUsd - subtotalUsd).toFixed(2)));
-  const insufficientWallet =
-    paymentMethod === "wallet" && totalDueUsd > walletBalanceUsd;
+  const handleCheckout = async () => {
+    if (!user) {
+      handleClose();
+      openAuthModal();
+      return;
+    }
+    if (bag.length === 0 || insufficientWallet || submitting) return;
 
-  const handleCheckout = () => {
-    if (bag.length === 0 || insufficientWallet) return;
-    const orders = checkoutBag(paymentMethod);
-    if (orders.length > 0) {
-      setCompletedOrders(orders);
+    setSubmitting(true);
+    try {
+      const payload = bag.map((item) => ({
+        packageId: item.pkg.id,
+        quantity: item.quantity,
+        targetInputs: item.targetInputs,
+      }));
+      const res = await checkoutItemsAction(payload, idempotencyKey, lang);
+      if (!res.ok) {
+        showToast(res.error, "error");
+        setIdempotencyKey(
+          typeof crypto !== "undefined" && crypto.randomUUID
+            ? crypto.randomUUID()
+            : `bag_${Date.now()}_${Math.random().toString(36).slice(2)}`
+        );
+        return;
+      }
+
+      clearBag();
+      await refreshProfile();
+      setCompletedOrders(res.orders);
+      showToast(
+        isAr
+          ? `تم تنفيذ ${res.orders.length} طلبات بنجاح`
+          : `Confirmed ${res.orders.length} order(s)`
+      );
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -111,12 +153,10 @@ export function V4BagDrawer({ open, onClose, onOpenOrders }: V4BagDrawerProps) {
             transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
             className="relative z-10 w-full sm:w-[420px] max-h-[90dvh] sm:max-h-dvh sm:h-full rounded-t-3xl sm:rounded-none sm:border-s border-t sm:border-t-0 border-white/12 bg-[#0B0B0F] text-white flex flex-col shadow-2xl"
           >
-            {/* Mobile grab bar */}
             <div className="flex justify-center pt-2.5 sm:hidden shrink-0">
               <div className="h-1 w-10 rounded-full bg-white/20" />
             </div>
 
-            {/* Header */}
             <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-2 shrink-0">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-9 h-9 rounded-xl bg-emerald-500/12 border border-emerald-500/25 text-emerald-400 flex items-center justify-center shrink-0">
@@ -159,7 +199,6 @@ export function V4BagDrawer({ open, onClose, onOpenOrders }: V4BagDrawerProps) {
               </div>
             </div>
 
-            {/* Body */}
             <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
               {completedOrders ? (
                 <div className="space-y-4">
@@ -169,12 +208,12 @@ export function V4BagDrawer({ open, onClose, onOpenOrders }: V4BagDrawerProps) {
                     </div>
                     <div className="space-y-1 min-w-0">
                       <h3 className="text-sm font-bold text-white">
-                        {isAr ? "تم تنفيذ جميع طلبات السلة" : "Batch Checkout Complete"}
+                        {isAr ? "تم تنفيذ طلبات السلة" : "Bag Checkout Complete"}
                       </h3>
                       <p className="text-xs text-zinc-300 leading-relaxed">
                         {isAr
-                          ? "تمت إضافة الطلبات إلى سجلك وتوليد الأكواد التلقائية فوراً."
-                          : "All bag orders have been recorded and automatic voucher keys issued."}
+                          ? "تم تسجيل الطلبات وخصم الرصيد ذرياً وتسليم الأكواد الجاهزة فوراً."
+                          : "All orders processed atomically and digital keys issued below."}
                       </p>
                     </div>
                   </div>
@@ -191,27 +230,33 @@ export function V4BagDrawer({ open, onClose, onOpenOrders }: V4BagDrawerProps) {
                               dir="ltr"
                               className="font-mono text-[10px] text-zinc-400 inline-block"
                             >
-                              #{order.id}
+                              #{order.order_number}
                             </span>
                             <h4 className="text-xs font-semibold line-clamp-2 leading-snug">
-                              {isAr ? order.productNameAr : order.productNameEn}
+                              {isAr
+                                ? order.product_name_ar
+                                : order.product_name_en}
                             </h4>
                             <p className="text-[11px] text-zinc-400">
-                              {isAr ? order.packageLabelAr : order.packageLabelEn}
+                              {isAr
+                                ? order.package_label_ar
+                                : order.package_label_en}
                             </p>
                           </div>
                           <span className="text-xs font-bold tabular-nums text-emerald-400 shrink-0">
-                            <AnimatedPrice usd={order.priceUsd} />
+                            <AnimatedPrice usd={order.total_price_usd} />
                           </span>
                         </div>
 
-                        {order.voucherCode && (
-                          <VoucherKeyStub
-                            code={order.voucherCode}
-                            lang={lang}
-                            compact
-                          />
-                        )}
+                        {Array.isArray(order.codes) &&
+                          order.codes.map((codeVal, idx) => (
+                            <VoucherKeyStub
+                              key={`${order.id}-code-${idx}`}
+                              code={codeVal}
+                              lang={lang}
+                              compact
+                            />
+                          ))}
                       </div>
                     ))}
                   </div>
@@ -228,7 +273,7 @@ export function V4BagDrawer({ open, onClose, onOpenOrders }: V4BagDrawerProps) {
                     <p className="text-xs text-zinc-400 max-w-[260px] mx-auto leading-relaxed">
                       {isAr
                         ? "أضف باقات متعددة للدفع بضغطة واحدة، أو استخدم الشراء الفوري من أي بطاقة."
-                        : "Add multiple items for a single batch checkout, or use 1-tap instant buy on any card."}
+                        : "Add multiple items for single batch checkout, or use 1-tap instant buy on any card."}
                     </p>
                   </div>
                   <button
@@ -240,156 +285,98 @@ export function V4BagDrawer({ open, onClose, onOpenOrders }: V4BagDrawerProps) {
                   </button>
                 </div>
               ) : (
-                <>
-                  {/* Line items */}
-                  <div className="space-y-2.5">
-                    {bag.map((item) => {
-                      const lineUsd = Number(
-                        (item.pkg.priceUsd * item.quantity).toFixed(2)
-                      );
-                      return (
-                        <div
-                          key={item.id}
-                          className="rounded-2xl border border-white/10 bg-[#0E0E14] p-3.5 space-y-2.5"
-                        >
-                          <div className="flex items-start justify-between gap-2.5">
-                            <div className="flex items-start gap-2.5 min-w-0">
-                              <div className="w-10 h-10 rounded-xl border border-white/10 bg-[#060609] flex items-center justify-center shrink-0">
-                                <V4BrandEmblem
-                                  productId={item.product.id}
-                                  size={22}
-                                />
-                              </div>
-                              <div className="min-w-0">
-                                <h3 className="text-xs sm:text-sm font-semibold line-clamp-2 leading-snug text-white">
-                                  {isAr ? item.product.nameAr : item.product.nameEn}
-                                </h3>
-                                <p className="text-[11px] text-zinc-400 mt-0.5">
-                                  {isAr ? item.pkg.labelAr : item.pkg.labelEn}
-                                </p>
-                                {item.targetValue && (
-                                  <p
-                                    dir="ltr"
-                                    className="font-mono text-[10px] text-emerald-400 mt-1 truncate [unicode-bidi:isolate]"
-                                  >
-                                    ID: {item.targetValue}
-                                    {item.verifiedPlayerName
-                                      ? ` · ${item.verifiedPlayerName}`
-                                      : ""}
-                                  </p>
-                                )}
-                              </div>
-                            </div>
+                <div className="space-y-2.5">
+                  {bag.map((item) => {
+                    const unitUsd = getEffectiveUnitPrice(item.pkg, profile);
+                    const lineUsd = Number((unitUsd * item.quantity).toFixed(4));
+                    const targetPreview = Object.values(
+                      item.targetInputs || {}
+                    )
+                      .filter(Boolean)
+                      .join(" · ");
 
+                    return (
+                      <div
+                        key={item.id}
+                        className="rounded-2xl border border-white/10 bg-[#0E0E14] p-3.5 space-y-2.5"
+                      >
+                        <div className="flex items-start justify-between gap-2.5">
+                          <div className="flex items-start gap-2.5 min-w-0">
+                            <div className="w-10 h-10 rounded-xl border border-white/10 bg-[#060609] flex items-center justify-center shrink-0">
+                              <V4BrandEmblem
+                                productSlug={item.product.slug}
+                                imageUrl={item.product.image_url}
+                                size={22}
+                              />
+                            </div>
+                            <div className="min-w-0">
+                              <h3 className="text-xs sm:text-sm font-semibold line-clamp-2 leading-snug text-white">
+                                {isAr
+                                  ? item.product.name_ar
+                                  : item.product.name_en}
+                              </h3>
+                              <p className="text-[11px] text-zinc-400 mt-0.5">
+                                {isAr ? item.pkg.label_ar : item.pkg.label_en}
+                              </p>
+                              {targetPreview && (
+                                <p
+                                  dir="ltr"
+                                  className="font-mono text-[10px] text-emerald-400 mt-1 truncate [unicode-bidi:isolate]"
+                                >
+                                  {targetPreview}
+                                </p>
+                              )}
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            onClick={() => removeFromBag(item.id)}
+                            aria-label={isAr ? "إزالة من السلة" : "Remove item"}
+                            className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors shrink-0"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+
+                        <div className="flex items-center justify-between pt-2 border-t border-white/[0.07]">
+                          <div className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-[#060609] p-0.5">
                             <button
                               type="button"
-                              onClick={() => removeFromBag(item.id)}
-                              aria-label={isAr ? "إزالة من السلة" : "Remove item"}
-                              className="p-1.5 rounded-lg text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors shrink-0"
+                              onClick={() => updateBagQty(item.id, -1)}
+                              aria-label={
+                                isAr ? "إنقاص الكمية" : "Decrease quantity"
+                              }
+                              className="w-7 h-7 rounded-lg flex items-center justify-center text-zinc-300 hover:bg-white/10 transition-colors"
                             >
-                              <Trash2 className="w-3.5 h-3.5" />
+                              <Minus className="w-3 h-3" />
+                            </button>
+                            <span className="w-6 text-center text-xs font-bold tabular-nums">
+                              {item.quantity}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => updateBagQty(item.id, 1)}
+                              aria-label={
+                                isAr ? "زيادة الكمية" : "Increase quantity"
+                              }
+                              className="w-7 h-7 rounded-lg flex items-center justify-center text-zinc-300 hover:bg-white/10 transition-colors"
+                            >
+                              <Plus className="w-3 h-3" />
                             </button>
                           </div>
 
-                          <div className="flex items-center justify-between pt-2 border-t border-white/[0.07]">
-                            <div className="inline-flex items-center gap-1 rounded-xl border border-white/10 bg-[#060609] p-0.5">
-                              <button
-                                type="button"
-                                onClick={() => updateBagQty(item.id, -1)}
-                                aria-label={isAr ? "إنقاص الكمية" : "Decrease quantity"}
-                                className="w-7 h-7 rounded-lg flex items-center justify-center text-zinc-300 hover:bg-white/10 transition-colors"
-                              >
-                                <Minus className="w-3 h-3" />
-                              </button>
-                              <span className="w-6 text-center text-xs font-bold tabular-nums">
-                                {item.quantity}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => updateBagQty(item.id, 1)}
-                                aria-label={isAr ? "زيادة الكمية" : "Increase quantity"}
-                                className="w-7 h-7 rounded-lg flex items-center justify-center text-zinc-300 hover:bg-white/10 transition-colors"
-                              >
-                                <Plus className="w-3 h-3" />
-                              </button>
-                            </div>
-
-                            <div className="text-xs sm:text-sm font-bold tabular-nums text-white">
-                              <AnimatedPrice usd={lineUsd} />
-                            </div>
+                          <div className="text-xs sm:text-sm font-bold tabular-nums text-white">
+                            <AnimatedPrice usd={lineUsd} />
                           </div>
                         </div>
-                      );
-                    })}
-                  </div>
-
-                  {/* Payment method */}
-                  <div className="space-y-2 pt-1">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-zinc-300">
-                        {isAr ? "طريقة الدفع الموحدة" : "Unified Payment"}
-                      </span>
-                      <span className="text-[11px] text-zinc-400 inline-flex items-center gap-1 tabular-nums">
-                        <Wallet className="w-3 h-3 text-emerald-400" />
-                        <AnimatedPrice usd={walletBalanceUsd} />
-                      </span>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-1.5">
-                      {PAYMENT_METHODS.map((method) => {
-                        const active = method.id === paymentMethod;
-                        const isAuto = method.mode === "auto";
-                        return (
-                          <button
-                            key={method.id}
-                            type="button"
-                            onClick={() => setPaymentMethod(method.id)}
-                            className={`rounded-xl border px-3 py-2.5 flex items-center justify-between gap-2 transition-colors ${
-                              active
-                                ? "border-emerald-500/45 bg-emerald-500/10 text-white"
-                                : "border-white/10 bg-[#0E0E14] text-zinc-300 hover:border-white/20"
-                            }`}
-                          >
-                            <div className="flex items-center gap-2 min-w-0">
-                              <span
-                                className={`w-2 h-2 rounded-full shrink-0 ${
-                                  active ? "bg-emerald-400" : "bg-zinc-600"
-                                }`}
-                              />
-                              <span className="text-xs font-medium truncate">
-                                {isAr ? method.nameAr : method.nameEn}
-                              </span>
-                            </div>
-
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              {method.feePercent > 0 && (
-                                <span
-                                  dir="ltr"
-                                  className="text-[10px] font-mono text-zinc-400 tabular-nums"
-                                >
-                                  +{method.feePercent}%
-                                </span>
-                              )}
-                              <span
-                                className={`rounded-md px-1.5 py-0.5 text-[10px] font-medium border ${
-                                  isAuto
-                                    ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/20"
-                                    : "bg-white/[0.04] text-zinc-400 border-white/10"
-                                }`}
-                              >
-                                {isAr ? (isAuto ? "تلقائي" : "يدوي") : isAuto ? "Auto" : "Manual"}
-                              </span>
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                </>
+                      </div>
+                    );
+                  })}
+                </div>
               )}
             </div>
 
-            {/* Footer */}
             {(completedOrders || bag.length > 0) && (
               <div className="px-5 py-4 border-t border-white/10 bg-[#07070A] space-y-3 shrink-0">
                 {completedOrders ? (
@@ -421,47 +408,87 @@ export function V4BagDrawer({ open, onClose, onOpenOrders }: V4BagDrawerProps) {
                   </div>
                 ) : (
                   <>
-                    <div className="space-y-1 text-xs">
-                      {feeUsd > 0 && (
-                        <div className="flex items-center justify-between text-zinc-400">
-                          <span>{isAr ? "رسوم بوابة الدفع" : "Gateway fee"}</span>
-                          <span className="tabular-nums">
-                            <AnimatedPrice usd={feeUsd} />
-                          </span>
-                        </div>
+                    <div className="flex items-center justify-between text-xs text-zinc-400">
+                      <span className="inline-flex items-center gap-1.5">
+                        <Wallet className="w-3.5 h-3.5 text-emerald-400" />
+                        <span>
+                          {user
+                            ? isAr
+                              ? "رصيد المحفظة"
+                              : "Wallet Balance"
+                            : isAr
+                            ? "الدفع عبر المحفظة"
+                            : "Wallet Checkout"}
+                        </span>
+                      </span>
+                      {user && (
+                        <span className="font-semibold text-white tabular-nums">
+                          <AnimatedPrice usd={walletBalanceUsd} />
+                        </span>
                       )}
-                      <div className="flex items-center justify-between">
-                        <span className="text-zinc-300 font-semibold">
-                          {isAr ? "الإجمالي المستحق" : "Total Due"}
-                        </span>
-                        <span className="text-base font-extrabold tabular-nums text-white">
-                          <AnimatedPrice usd={totalDueUsd} />
-                        </span>
-                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between">
+                      <span className="text-zinc-300 text-xs font-semibold">
+                        {isAr ? "الإجمالي المستحق" : "Total Due"}
+                      </span>
+                      <span className="text-base font-extrabold tabular-nums text-white">
+                        <AnimatedPrice usd={totalDueUsd} />
+                      </span>
                     </div>
 
                     {insufficientWallet && (
-                      <p className="text-[11px] text-rose-400 font-medium">
-                        {isAr
-                          ? "رصيد المحفظة غير كافٍ — اختر وسيلة دفع أخرى أو اشحن المحفظة."
-                          : "Insufficient wallet balance — choose another method or top up."}
-                      </p>
+                      <div className="flex items-center justify-between gap-2 text-[11px] text-rose-400 font-medium">
+                        <span>
+                          {isAr
+                            ? "رصيد المحفظة غير كافٍ"
+                            : "Insufficient wallet balance"}
+                        </span>
+                        <Link
+                          href="/wallet"
+                          onClick={handleClose}
+                          className="text-emerald-300 underline"
+                        >
+                          {isAr ? "شحن المحفظة" : "Top Up"}
+                        </Link>
+                      </div>
                     )}
 
-                    <motion.button
-                      type="button"
-                      whileTap={{ scale: 0.97 }}
-                      disabled={insufficientWallet}
-                      onClick={handleCheckout}
-                      className="w-full rounded-xl bg-emerald-500 text-black font-bold py-3 text-xs sm:text-sm inline-flex items-center justify-center gap-2 hover:bg-emerald-400 disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
-                    >
-                      <ShieldCheck className="w-4 h-4" />
-                      <span>
-                        {isAr
-                          ? `إتمام طلبات السلة (${totalCount})`
-                          : `Checkout Bag (${totalCount})`}
-                      </span>
-                    </motion.button>
+                    {user ? (
+                      <motion.button
+                        type="button"
+                        whileTap={{ scale: 0.97 }}
+                        disabled={insufficientWallet || submitting}
+                        onClick={handleCheckout}
+                        className="w-full rounded-xl bg-emerald-500 text-black font-bold py-3 text-xs sm:text-sm inline-flex items-center justify-center gap-2 hover:bg-emerald-400 disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
+                      >
+                        {submitting ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <ShieldCheck className="w-4 h-4" />
+                        )}
+                        <span>
+                          {isAr
+                            ? `إتمام طلبات السلة (${totalCount})`
+                            : `Checkout Bag (${totalCount})`}
+                        </span>
+                      </motion.button>
+                    ) : (
+                      <motion.button
+                        type="button"
+                        whileTap={{ scale: 0.97 }}
+                        onClick={() => {
+                          handleClose();
+                          openAuthModal();
+                        }}
+                        className="w-full rounded-xl bg-white text-black font-bold py-3 text-xs sm:text-sm inline-flex items-center justify-center gap-2 hover:bg-emerald-400 transition-colors"
+                      >
+                        <LogIn className="w-4 h-4" />
+                        <span>
+                          {isAr ? "سجّل الدخول للدفع" : "Sign in to Checkout"}
+                        </span>
+                      </motion.button>
+                    )}
                   </>
                 )}
               </div>

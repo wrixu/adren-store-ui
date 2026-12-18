@@ -1,45 +1,27 @@
 import React from "react";
-import { ThemeVersion } from "@/types/store";
 
 interface AdrenLogoProps {
-  variant?: ThemeVersion | "neutral";
+  variant?: "v4" | "v1" | "v2" | "v3" | "neutral";
   size?: number;
   className?: string;
 }
 
 /**
  * Razor-sharp geometric "A" mark for ADREN STORE.
- * Adapts cleanly to dark backgrounds across V1 (Emerald), V2 (Monochrome), and V3 (Obsidian/Crimson).
  */
 export function AdrenLogo({
-  variant = "neutral",
+  variant = "v4",
   size = 32,
   className = "",
 }: AdrenLogoProps) {
-  const accentColor =
-    variant === "v1" || variant === "v4"
-      ? "#10B981"
-      : variant === "v3"
-      ? "#E11D48"
-      : "#FFFFFF";
-
-  const frameFill =
-    variant === "v4"
-      ? "#0B0B0F"
-      : variant === "v1"
-      ? "#0F1722"
-      : variant === "v3"
-      ? "#14141A"
-      : "#131316";
-
+  const accentColor = variant === "v3" ? "#E11D48" : variant === "neutral" ? "#FFFFFF" : "#10B981";
+  const frameFill = variant === "v1" ? "#0F1722" : variant === "v3" ? "#14141A" : "#0B0B0F";
   const frameStroke =
-    variant === "v4"
-      ? "rgba(255,255,255,0.16)"
-      : variant === "v1"
+    variant === "v1"
       ? "#1F2937"
       : variant === "v3"
       ? "#272732"
-      : "rgba(255,255,255,0.14)";
+      : "rgba(255,255,255,0.16)";
 
   return (
     <svg
@@ -62,21 +44,9 @@ export function AdrenLogo({
         stroke={frameStroke}
         strokeWidth="1.5"
       />
-      {/* Left ascending leg */}
-      <path
-        d="M19.8 8L9.5 31H15.2L20 19.6L19.8 8Z"
-        fill="#FFFFFF"
-      />
-      {/* Right descending leg */}
-      <path
-        d="M20.2 8L30.5 31H24.8L20 19.6L20.2 8Z"
-        fill="#E4E4E7"
-      />
-      {/* Razor diagonal crossbar accent */}
-      <path
-        d="M14.2 26.5L23.5 22.8L25.4 27H14.2Z"
-        fill={accentColor}
-      />
+      <path d="M19.8 8L9.5 31H15.2L20 19.6L19.8 8Z" fill="#FFFFFF" />
+      <path d="M20.2 8L30.5 31H24.8L20 19.6L20.2 8Z" fill="#E4E4E7" />
+      <path d="M14.2 26.5L23.5 22.8L25.4 27H14.2Z" fill={accentColor} />
     </svg>
   );
 }

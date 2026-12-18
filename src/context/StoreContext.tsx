@@ -2,47 +2,30 @@
 
 import React, {
   createContext,
+  useCallback,
   useContext,
   useEffect,
-  useState,
-  useCallback,
+  useMemo,
   useRef,
+  useState,
 } from "react";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
-import {
-  CategoryId,
-  Currency,
+import { AlertCircle, CheckCircle2 } from "lucide-react";
+import type { User } from "@supabase/supabase-js";
+import { createClient } from "@/lib/supabase/client";
+import { DEFAULT_STORE_SETTINGS } from "@/lib/constants";
+import { formatMoneyParts, formatMoneyString } from "@/lib/pricing";
+import type {
   BagItem,
+  CategoryIdOrSlug,
+  Currency,
   Lang,
-  OrderRecord,
-  PaymentMethodId,
-  Product,
-  ProductPackage,
-  WalletTransaction,
+  StoreSettings,
+  UserProfile,
 } from "@/types/store";
-import {
-  EXCHANGE_RATE_SYP,
-  INITIAL_ORDERS,
-  INITIAL_TRANSACTIONS,
-  MOCK_PLAYER_PROFILES,
-  PAYMENT_METHODS,
-  PRODUCTS,
-} from "@/data/mockData";
 
-interface VerifiedProfile {
-  playerId: string;
-  name: string;
-  level: string;
-  server: string;
-}
-
-interface PlaceOrderInput {
-  product: Product;
-  pkg: ProductPackage;
-  paymentMethod: PaymentMethodId;
-  targetValue?: string;
-  verifiedPlayerName?: string;
-}
+export type ToastVariant = "success" | "error";
 
 interface StoreContextValue {
   lang: Lang;
@@ -51,56 +34,133 @@ interface StoreContextValue {
   currency: Currency;
   setCurrency: (currency: Currency) => void;
   toggleCurrency: () => void;
+  settings: StoreSettings;
   exchangeRate: number;
+  user: User | null;
+  profile: UserProfile | null;
   walletBalanceUsd: number;
-  orders: OrderRecord[];
-  transactions: WalletTransaction[];
-  selectedCategory: CategoryId;
-  setSelectedCategory: (cat: CategoryId) => void;
+  refreshProfile: () => Promise<void>;
+  signOut: () => Promise<void>;
+  selectedCategory: CategoryIdOrSlug;
+  setSelectedCategory: (cat: CategoryIdOrSlug) => void;
   searchQuery: string;
   setSearchQuery: (q: string) => void;
   formatPrice: (usd: number) => string;
   formatPriceParts: (usd: number) => { value: string; unit: string };
-  verifyPlayerId: (id: string) => Promise<VerifiedProfile>;
-  placeOrder: (input: PlaceOrderInput) => OrderRecord;
-  topUpWallet: (amountUsd: number, method: PaymentMethodId) => WalletTransaction;
-  filteredProducts: Product[];
-  showToast: (message: string) => void;
+  showToast: (message: string, variant?: ToastVariant) => void;
   bag: BagItem[];
   addToBag: (input: Omit<BagItem, "id">) => void;
   updateBagQty: (id: string, delta: number) => void;
   removeFromBag: (id: string) => void;
   clearBag: () => void;
-  checkoutBag: (paymentMethod: PaymentMethodId) => OrderRecord[];
+  authModalOpen: boolean;
+  openAuthModal: () => void;
+  closeAuthModal: () => void;
+  bagDrawerOpen: boolean;
+  openBagDrawer: () => void;
+  closeBagDrawer: () => void;
+}
+
+declare module "@/types/store" {
+  export type CategoryIdOrSlug = string;
 }
 
 const StoreContext = createContext<StoreContextValue | null>(null);
+const BAG_STORAGE_KEY = "adren_bag_v2";
 
-function generateVoucherCode(prefix: string): string {
-  const seg = () => Math.random().toString(36).substring(2, 6).toUpperCase();
-  return `${prefix.slice(0, 4).toUpperCase()}-${seg()}-${seg()}-${seg()}`;
-}
+export function StoreProvider({
+  children,
+  initialSettings = DEFAULT_STORE_SETTINGS,
+  initialUser = null,
+  initialProfile = null,
+  initialLang = "ar",
+}: {
+  children: React.ReactNode;
+  initialSettings?: StoreSettings;
+  initialUser?: User | null;
+  initialProfile?: UserProfile | null;
+  initialLang?: Lang;
+}) {
+  const router = useRouter();
+  const supabase = useMemo(() => createClient(), []);
 
-export function StoreProvider({ children }: { children: React.ReactNode }) {
-  const [lang, setLang] = useState<Lang>("ar");
+  const [lang, setLangState] = useState<Lang>(initialLang);
   const [currency, setCurrency] = useState<Currency>("USD");
-  const [walletBalanceUsd, setWalletBalanceUsd] = useState<number>(248.5);
-  const [orders, setOrders] = useState<OrderRecord[]>(INITIAL_ORDERS);
-  const [transactions, setTransactions] = useState<WalletTransaction[]>(INITIAL_TRANSACTIONS);
-  const [selectedCategory, setSelectedCategory] = useState<CategoryId>("all");
+  const [settings, setSettings] = useState<StoreSettings>(initialSettings);
+  const [user, setUser] = useState<User | null>(initialUser);
+  const [profile, setProfile] = useState<UserProfile | null>(initialProfile);
+  const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [bag, setBag] = useState<BagItem[]>([]);
-  const [toast, setToast] = useState<{ id: number; message: string } | null>(null);
+  const [bagHydrated, setBagHydrated] = useState(false);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [bagDrawerOpen, setBagDrawerOpen] = useState(false);
+  const [toast, setToast] = useState<{
+    id: number;
+    message: string;
+    variant: ToastVariant;
+  } | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const seqRef = useRef(1);
 
-  const showToast = useCallback((message: string) => {
-    const id = Date.now();
-    setToast({ id, message });
-    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = setTimeout(() => {
-      setToast((prev) => (prev?.id === id ? null : prev));
-    }, 2600);
+  // Sync SSR props cleanly when Next router.refresh() updates profile/settings
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSettings(initialSettings);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [initialSettings]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setUser(initialUser);
+      setProfile(initialProfile);
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [initialUser, initialProfile]);
+
+  // Hydrate persisted bag safely after mount
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      try {
+        const raw = localStorage.getItem(BAG_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) setBag(parsed);
+        }
+      } catch {
+        // ignore invalid local storage
+      } finally {
+        setBagHydrated(true);
+      }
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (!bagHydrated) return;
+    try {
+      localStorage.setItem(BAG_STORAGE_KEY, JSON.stringify(bag));
+    } catch {
+      // ignore storage quota
+    }
+  }, [bag, bagHydrated]);
+
+  const setLang = useCallback((nextLang: Lang) => {
+    setLangState(nextLang);
+    try {
+      document.cookie = `adren_lang=${nextLang}; path=/; max-age=31536000; SameSite=Lax`;
+      localStorage.setItem("adren_lang", nextLang);
+    } catch {
+      // ignore
+    }
+  }, []);
+
+  const toggleLang = useCallback(() => {
+    setLang(lang === "ar" ? "en" : "ar");
+  }, [lang, setLang]);
+
+  const toggleCurrency = useCallback(() => {
+    setCurrency((prev) => (prev === "USD" ? "SYP" : "USD"));
   }, []);
 
   useEffect(() => {
@@ -108,145 +168,108 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     document.documentElement.lang = lang;
   }, [lang]);
 
-  const toggleLang = useCallback(() => {
-    setLang((prev) => (prev === "ar" ? "en" : "ar"));
-  }, []);
-
-  const toggleCurrency = useCallback(() => {
-    setCurrency((prev) => (prev === "USD" ? "SYP" : "USD"));
-  }, []);
-
-  const formatPriceParts = useCallback(
-    (usd: number) => {
-      if (currency === "USD") {
-        return {
-          value: usd.toFixed(2),
-          unit: "$",
-        };
-      }
-      const syp = Math.round(usd * EXCHANGE_RATE_SYP);
-      return {
-        value: syp.toLocaleString("en-US"),
-        unit: lang === "ar" ? "ل.س" : "SYP",
-      };
-    },
-    [currency, lang]
-  );
-
-  const formatPrice = useCallback(
-    (usd: number) => {
-      const { value, unit } = formatPriceParts(usd);
-      if (currency === "USD") {
-        return `$${value}`;
-      }
-      return `${value} ${unit}`;
-    },
-    [currency, formatPriceParts]
-  );
-
-  const verifyPlayerId = useCallback(async (rawId: string): Promise<VerifiedProfile> => {
-    const cleaned = rawId.trim();
-    await new Promise((resolve) => setTimeout(resolve, 550));
-    if (!cleaned || cleaned.length < 5) {
-      throw new Error("INVALID_ID");
-    }
-    const known = MOCK_PLAYER_PROFILES[cleaned];
-    if (known) {
-      return { playerId: cleaned, ...known };
-    }
-    const suffix = cleaned.slice(-3);
-    return {
-      playerId: cleaned,
-      name: `PLAYER_${suffix}`,
-      level: "Lv. 58",
-      server: "Global / MENA",
-    };
-  }, []);
-
-  const placeOrder = useCallback(
-    ({ product, pkg, paymentMethod, targetValue, verifiedPlayerName }: PlaceOrderInput) => {
-      const methodObj = PAYMENT_METHODS.find((m) => m.id === paymentMethod);
-      const feeMultiplier = methodObj ? 1 + methodObj.feePercent / 100 : 1;
-      const finalUsd = Number((pkg.priceUsd * feeMultiplier).toFixed(2));
-      const isManual = methodObj?.mode === "manual";
-
-      const nextSeq = seqRef.current++;
-      const newOrder: OrderRecord = {
-        id: `ADR-${9500 + nextSeq}`,
-        productId: product.id,
-        productNameAr: product.nameAr,
-        productNameEn: product.nameEn,
-        packageLabelAr: pkg.labelAr,
-        packageLabelEn: pkg.labelEn,
-        priceUsd: finalUsd,
-        paymentMethod,
-        status: isManual ? "pending_manual" : "completed",
-        targetValue: targetValue?.trim() || undefined,
-        verifiedPlayerName,
-        voucherCode:
-          !isManual && product.deliveryType === "auto_code"
-            ? generateVoucherCode(product.brandTag)
-            : undefined,
-        createdAtAr: "الآن",
-        createdAtEn: "Just now",
-        image: product.image,
-      };
-
-      setOrders((prev) => [newOrder, ...prev]);
-
-      if (paymentMethod === "wallet") {
-        setWalletBalanceUsd((prev) => Math.max(0, Number((prev - finalUsd).toFixed(2))));
-      }
-
-      const newTx: WalletTransaction = {
-        id: `TX-${8900 + nextSeq}`,
-        type: "purchase",
-        titleAr: `طلب ${product.nameAr} (${pkg.labelAr})`,
-        titleEn: `Order ${product.nameEn} (${pkg.labelEn})`,
-        methodAr: methodObj?.nameAr ?? "رصيد",
-        methodEn: methodObj?.nameEn ?? "Balance",
-        amountUsd: -finalUsd,
-        status: isManual ? "pending" : "completed",
-        timeAr: "الآن",
-        timeEn: "Just now",
-      };
-      setTransactions((prev) => [newTx, ...prev]);
-
-      return newOrder;
+  const showToast = useCallback(
+    (message: string, variant: ToastVariant = "success") => {
+      const id = Date.now();
+      setToast({ id, message, variant });
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+      toastTimerRef.current = setTimeout(() => {
+        setToast((prev) => (prev?.id === id ? null : prev));
+      }, 3200);
     },
     []
   );
 
-  const topUpWallet = useCallback((amountUsd: number, method: PaymentMethodId) => {
-    const methodObj = PAYMENT_METHODS.find((m) => m.id === method);
-    const isManual = methodObj?.mode === "manual";
+  const refreshProfile = useCallback(async () => {
+    const {
+      data: { user: activeUser },
+    } = await supabase.auth.getUser();
 
-    if (!isManual) {
-      setWalletBalanceUsd((prev) => Number((prev + amountUsd).toFixed(2)));
+    if (!activeUser) {
+      setUser(null);
+      setProfile(null);
+      return;
     }
+    setUser(activeUser);
 
-    const newTx: WalletTransaction = {
-      id: `TX-${Math.floor(8900 + Math.random() * 900)}`,
-      type: "deposit",
-      titleAr: `شحن محفظة أدرين (${methodObj?.nameAr ?? ""})`,
-      titleEn: `Wallet Top-Up (${methodObj?.nameEn ?? ""})`,
-      methodAr: isManual ? "مراجعة يدوية" : "تأكيد تلقائي",
-      methodEn: isManual ? "Manual Review" : "Auto Confirmed",
-      amountUsd,
-      status: isManual ? "pending" : "completed",
-      timeAr: "الآن",
-      timeEn: "Just now",
-    };
+    const { data: prof } = await supabase
+      .from("profiles")
+      .select("*")
+      .eq("id", activeUser.id)
+      .maybeSingle();
 
-    setTransactions((prev) => [newTx, ...prev]);
-    return newTx;
-  }, []);
+    if (prof) {
+      setProfile({
+        id: prof.id,
+        email: prof.email,
+        full_name: prof.full_name ?? "",
+        telegram_username: prof.telegram_username ?? "",
+        avatar_url: prof.avatar_url ?? "",
+        role: prof.role === "admin" ? "admin" : "customer",
+        vip_tier: prof.vip_tier ?? "standard",
+        vip_discount_percent: Number(prof.vip_discount_percent ?? 0),
+        balance_usd: Number(prof.balance_usd ?? 0),
+        total_spent_usd: Number(prof.total_spent_usd ?? 0),
+        orders_count: Number(prof.orders_count ?? 0),
+        is_banned: Boolean(prof.is_banned),
+        created_at: prof.created_at,
+      });
+    }
+  }, [supabase]);
+
+  useEffect(() => {
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange(async (event) => {
+      if (
+        event === "SIGNED_IN" ||
+        event === "TOKEN_REFRESHED" ||
+        event === "USER_UPDATED"
+      ) {
+        await refreshProfile();
+        router.refresh();
+      } else if (event === "SIGNED_OUT") {
+        setUser(null);
+        setProfile(null);
+        router.refresh();
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, [supabase, refreshProfile, router]);
+
+  const signOut = useCallback(async () => {
+    await supabase.auth.signOut();
+    setUser(null);
+    setProfile(null);
+    showToast(lang === "ar" ? "تم تسجيل الخروج بنجاح" : "Signed out cleanly");
+    router.push("/");
+    router.refresh();
+  }, [lang, router, showToast, supabase]);
+
+  const exchangeRate = settings.usd_to_syp_rate || 15200;
+
+  const formatPriceParts = useCallback(
+    (usd: number) => formatMoneyParts(usd, currency, exchangeRate, lang),
+    [currency, exchangeRate, lang]
+  );
+
+  const formatPrice = useCallback(
+    (usd: number) => formatMoneyString(usd, currency, exchangeRate, lang),
+    [currency, exchangeRate, lang]
+  );
 
   const addToBag = useCallback(
     (input: Omit<BagItem, "id">) => {
-      const cleanTarget = input.targetValue?.trim() || undefined;
+      const normalizedTargets: Record<string, string> = {};
+      Object.entries(input.targetInputs || {})
+        .sort(([a], [b]) => a.localeCompare(b))
+        .forEach(([k, v]) => {
+          if (v?.trim()) normalizedTargets[k] = v.trim();
+        });
+      const id = `${input.product.id}::${input.pkg.id}::${JSON.stringify(
+        normalizedTargets
+      )}`;
       const qtyToAdd = Math.max(1, input.quantity || 1);
-      const id = `${input.product.id}::${input.pkg.id}::${cleanTarget ?? ""}`;
 
       setBag((prev) => {
         const existing = prev.find((item) => item.id === id);
@@ -256,8 +279,6 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
               ? {
                   ...item,
                   quantity: Math.min(20, item.quantity + qtyToAdd),
-                  verifiedPlayerName:
-                    input.verifiedPlayerName || item.verifiedPlayerName,
                 }
               : item
           );
@@ -269,16 +290,15 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
             product: input.product,
             pkg: input.pkg,
             quantity: Math.min(20, qtyToAdd),
-            targetValue: cleanTarget,
-            verifiedPlayerName: input.verifiedPlayerName,
+            targetInputs: normalizedTargets,
           },
         ];
       });
 
       showToast(
         lang === "ar"
-          ? `تمت إضافة ${input.product.nameAr} للسلة`
-          : `Added ${input.product.nameEn} to bag`
+          ? `تمت إضافة ${input.product.name_ar} للسلة`
+          : `Added ${input.product.name_en} to bag`
       );
     },
     [lang, showToast]
@@ -304,154 +324,88 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setBag([]);
   }, []);
 
-  const checkoutBag = useCallback(
-    (paymentMethod: PaymentMethodId): OrderRecord[] => {
-      if (bag.length === 0) return [];
-      const methodObj = PAYMENT_METHODS.find((m) => m.id === paymentMethod);
-      const feeMultiplier = methodObj ? 1 + methodObj.feePercent / 100 : 1;
-      const totalDueUsd = bag.reduce(
-        (sum, item) =>
-          sum + Number((item.pkg.priceUsd * item.quantity * feeMultiplier).toFixed(2)),
-        0
-      );
-
-      if (paymentMethod === "wallet" && totalDueUsd > walletBalanceUsd) {
-        showToast(
-          lang === "ar"
-            ? "رصيد المحفظة غير كافٍ لإتمام السلة"
-            : "Insufficient wallet balance for bag total"
-        );
-        return [];
-      }
-
-      const createdOrders = bag.map((item) => {
-        const scaledPkg: ProductPackage =
-          item.quantity > 1
-            ? {
-                ...item.pkg,
-                priceUsd: Number((item.pkg.priceUsd * item.quantity).toFixed(2)),
-                labelAr: `${item.pkg.labelAr} ×${item.quantity}`,
-                labelEn: `${item.pkg.labelEn} ×${item.quantity}`,
-              }
-            : item.pkg;
-        return placeOrder({
-          product: item.product,
-          pkg: scaledPkg,
-          paymentMethod,
-          targetValue: item.targetValue,
-          verifiedPlayerName: item.verifiedPlayerName,
-        });
-      });
-
-      setBag([]);
-      showToast(
-        lang === "ar"
-          ? `تم تأكيد ${createdOrders.length} طلبات من السلة`
-          : `Confirmed ${createdOrders.length} bag order(s)`
-      );
-      return createdOrders;
-    },
-    [bag, lang, placeOrder, showToast, walletBalanceUsd]
-  );
-
-  const filteredProducts = PRODUCTS.filter((p) => {
-    const matchesCategory = selectedCategory === "all" || p.category === selectedCategory;
-    if (!matchesCategory) return false;
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return true;
-    return (
-      p.nameAr.toLowerCase().includes(q) ||
-      p.nameEn.toLowerCase().includes(q) ||
-      p.brandTag.toLowerCase().includes(q) ||
-      p.subtitleAr.toLowerCase().includes(q) ||
-      p.subtitleEn.toLowerCase().includes(q)
-    );
-  });
-
   return (
-    <StoreContext.Provider
-      value={{
-        lang,
-        setLang,
-        toggleLang,
-        currency,
-        setCurrency,
-        toggleCurrency,
-        exchangeRate: EXCHANGE_RATE_SYP,
-        walletBalanceUsd,
-        orders,
-        transactions,
-        selectedCategory,
-        setSelectedCategory,
-        searchQuery,
-        setSearchQuery,
-        formatPrice,
-        formatPriceParts,
-        verifyPlayerId,
-        placeOrder,
-        topUpWallet,
-        filteredProducts,
-        showToast,
-        bag,
-        addToBag,
-        updateBagQty,
-        removeFromBag,
-        clearBag,
-        checkoutBag,
-      }}
-    >
-      <MotionConfig reducedMotion="user">
+    <MotionConfig reducedMotion="user">
+      <StoreContext.Provider
+        value={{
+          lang,
+          setLang,
+          toggleLang,
+          currency,
+          setCurrency,
+          toggleCurrency,
+          settings,
+          exchangeRate,
+          user,
+          profile,
+          walletBalanceUsd: profile?.balance_usd ?? 0,
+          refreshProfile,
+          signOut,
+          selectedCategory,
+          setSelectedCategory,
+          searchQuery,
+          setSearchQuery,
+          formatPrice,
+          formatPriceParts,
+          showToast,
+          bag,
+          addToBag,
+          updateBagQty,
+          removeFromBag,
+          clearBag,
+          authModalOpen,
+          openAuthModal: () => setAuthModalOpen(true),
+          closeAuthModal: () => setAuthModalOpen(false),
+          bagDrawerOpen,
+          openBagDrawer: () => setBagDrawerOpen(true),
+          closeBagDrawer: () => setBagDrawerOpen(false),
+        }}
+      >
         {children}
 
-        {/* Floating Dark Obsidian Toast with Animated Checkmark */}
-        <AnimatePresence>
-          {toast && (
-            <motion.div
-              key={toast.id}
-              initial={{ opacity: 0, y: -16, scale: 0.96 }}
-              animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: -12, scale: 0.96 }}
-              transition={{ duration: 0.2, ease: "easeOut" }}
-              dir={lang === "ar" ? "rtl" : "ltr"}
-              className="fixed top-16 sm:top-20 inset-x-4 sm:inset-x-auto sm:start-1/2 sm:-translate-x-1/2 z-[70] flex justify-center pointer-events-none"
-            >
-              <div className="inline-flex items-center gap-2.5 rounded-full border border-emerald-500/35 bg-[#0B0B0F]/96 px-4 py-2 text-xs sm:text-sm font-medium text-white shadow-[0_14px_40px_rgba(0,0,0,0.65)] pointer-events-auto">
-                <span className="w-5 h-5 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center shrink-0">
-                  <svg
-                    width="12"
-                    height="12"
-                    viewBox="0 0 16 16"
-                    fill="none"
-                    className="text-emerald-400"
-                  >
-                    <motion.path
-                      d="M3.5 8.5L6.5 11.5L12.5 5"
-                      stroke="currentColor"
-                      strokeWidth="2.2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      initial={{ pathLength: 0 }}
-                      animate={{ pathLength: 1 }}
-                      transition={{ duration: 0.26, delay: 0.05 }}
-                    />
-                  </svg>
+        <div
+          aria-live="polite"
+          className="fixed top-4 inset-x-0 z-[100] pointer-events-none flex justify-center px-4"
+        >
+          <AnimatePresence>
+            {toast && (
+              <motion.div
+                key={toast.id}
+                initial={{ opacity: 0, y: -14, scale: 0.95 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                exit={{ opacity: 0, y: -10, scale: 0.96 }}
+                transition={{ duration: 0.2, ease: "easeOut" }}
+                className={`pointer-events-auto inline-flex items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold text-white shadow-[0_12px_36px_rgba(0,0,0,0.65)] ${
+                  toast.variant === "error"
+                    ? "border-rose-500/40 bg-[#140A0D]"
+                    : "border-emerald-500/35 bg-[#0B0D12]"
+                }`}
+              >
+                <span
+                  className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 ${
+                    toast.variant === "error"
+                      ? "bg-rose-500/20 text-rose-400"
+                      : "bg-emerald-500/20 text-emerald-400"
+                  }`}
+                >
+                  {toast.variant === "error" ? (
+                    <AlertCircle className="w-3.5 h-3.5" />
+                  ) : (
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                  )}
                 </span>
-                <span className="truncate max-w-[260px] sm:max-w-sm">
-                  {toast.message}
-                </span>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </MotionConfig>
-    </StoreContext.Provider>
+                <span>{toast.message}</span>
+              </motion.div>
+            )}
+          </AnimatePresence>
+        </div>
+      </StoreContext.Provider>
+    </MotionConfig>
   );
 }
 
 export function useStore() {
   const ctx = useContext(StoreContext);
-  if (!ctx) {
-    throw new Error("useStore must be used inside StoreProvider");
-  }
+  if (!ctx) throw new Error("useStore must be used inside StoreProvider");
   return ctx;
 }
