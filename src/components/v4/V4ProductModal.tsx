@@ -7,10 +7,10 @@ import {
   Check,
   CheckCircle2,
   Clock,
-  Copy,
   Loader2,
   Share2,
   ShieldCheck,
+  ShoppingBag,
   UserCheck,
   Wallet,
   X,
@@ -22,6 +22,7 @@ import { UI_COPY } from "@/data/translations";
 import { useStore } from "@/context/StoreContext";
 import { V4ObsidianStage } from "./V4BrandArtwork";
 import { AnimatedPrice } from "./AnimatedNumber";
+import { VoucherKeyStub } from "./VoucherKeyStub";
 
 interface V4ProductModalProps {
   product: Product | null;
@@ -70,6 +71,7 @@ function V4ProductModalInner({
     walletBalanceUsd,
     verifyPlayerId,
     placeOrder,
+    addToBag,
     showToast,
   } = useStore();
   const copy = UI_COPY[lang];
@@ -86,7 +88,6 @@ function V4ProductModalInner({
   const [verifyError, setVerifyError] = useState<string | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodId>("wallet");
   const [placedOrder, setPlacedOrder] = useState<OrderRecord | null>(null);
-  const [copiedCode, setCopiedCode] = useState(false);
   const [sharedCopied, setSharedCopied] = useState(false);
 
   useEffect(() => {
@@ -176,6 +177,22 @@ function V4ProductModalInner({
     );
   };
 
+  const handleAddToBag = () => {
+    if (outOfStock) return;
+    if ((needsPlayerId || needsUsername) && !targetInput.trim()) {
+      setVerifyError(copy.orderIdError);
+      return;
+    }
+    addToBag({
+      product,
+      pkg: selectedPkg,
+      quantity,
+      targetValue: targetInput.trim() || undefined,
+      verifiedPlayerName: verifiedName || undefined,
+    });
+    onClose();
+  };
+
   const handleShare = async () => {
     try {
       await navigator.clipboard.writeText(window.location.href);
@@ -185,17 +202,6 @@ function V4ProductModalInner({
     setSharedCopied(true);
     showToast(isAr ? "تم نسخ رابط المنتج" : "Product link copied");
     setTimeout(() => setSharedCopied(false), 1600);
-  };
-
-  const handleCopyCode = async (code: string) => {
-    try {
-      await navigator.clipboard.writeText(code);
-    } catch {
-      // ignore
-    }
-    setCopiedCode(true);
-    showToast(isAr ? "تم نسخ الكود الرقمي" : "Digital voucher code copied");
-    setTimeout(() => setCopiedCode(false), 1600);
   };
 
   return (
@@ -268,34 +274,19 @@ function V4ProductModalInner({
             </div>
 
             {placedOrder.voucherCode && (
-              <div className="rounded-2xl border border-white/10 bg-[#050507] p-4 space-y-2">
+              <div className="space-y-1.5">
                 <p className="text-[11px] text-zinc-400">{copy.digitalCodeLabel}</p>
-                <div className="flex items-center justify-between gap-2">
-                  <code
-                    dir="ltr"
-                    className="font-mono text-sm sm:text-base font-bold text-emerald-400 tracking-wider"
-                  >
-                    {placedOrder.voucherCode}
-                  </code>
-                  <motion.button
-                    type="button"
-                    whileTap={{ scale: 0.94 }}
-                    onClick={() => handleCopyCode(placedOrder.voucherCode!)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-white/12 bg-white/[0.06] px-3 py-1.5 text-xs font-medium hover:bg-white/12 transition-colors"
-                  >
-                    {copiedCode ? (
-                      <>
-                        <Check className="w-3.5 h-3.5 text-emerald-400" />
-                        <span>{copy.copied}</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-3.5 h-3.5" />
-                        <span>{copy.copyCode}</span>
-                      </>
-                    )}
-                  </motion.button>
-                </div>
+                <VoucherKeyStub
+                  code={placedOrder.voucherCode}
+                  lang={lang}
+                  onCopy={() =>
+                    showToast(
+                      isAr
+                        ? "تم نسخ الكود الرقمي"
+                        : "Digital voucher code copied"
+                    )
+                  }
+                />
               </div>
             )}
 
@@ -570,9 +561,19 @@ function V4ProductModalInner({
                 </div>
 
                 {insufficientWallet && (
-                  <p className="text-xs text-rose-300 bg-rose-500/12 border border-rose-500/25 rounded-xl px-3 py-2">
-                    {copy.insufficientWallet}
-                  </p>
+                  <div className="flex items-center justify-between gap-2 text-xs text-rose-300 bg-rose-500/12 border border-rose-500/25 rounded-xl px-3 py-2">
+                    <span>{copy.insufficientWallet}</span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        onClose();
+                        onOpenAuth();
+                      }}
+                      className="text-emerald-300 hover:text-emerald-200 font-semibold underline underline-offset-2 shrink-0"
+                    >
+                      {isAr ? "شحن / الخزنة" : "Vault"}
+                    </button>
+                  </div>
                 )}
               </>
             )}
@@ -591,13 +592,11 @@ function V4ProductModalInner({
                   <motion.button
                     type="button"
                     whileTap={{ scale: 0.96 }}
-                    onClick={() => {
-                      onClose();
-                      onOpenAuth();
-                    }}
-                    className="rounded-xl border border-white/12 bg-white/[0.04] hover:bg-white/[0.09] px-3.5 py-3 text-xs font-semibold text-zinc-200 transition-colors shrink-0"
+                    onClick={handleAddToBag}
+                    className="rounded-xl border border-white/14 bg-[#121218] hover:bg-white/[0.09] px-3.5 py-3 text-xs font-semibold text-white transition-colors shrink-0 inline-flex items-center gap-1.5"
                   >
-                    {isAr ? "الخزنة" : "Vault"}
+                    <ShoppingBag className="w-3.5 h-3.5 text-emerald-400" />
+                    <span>{isAr ? "أضف للسلة" : "Add to Bag"}</span>
                   </motion.button>
                   <motion.button
                     type="submit"

@@ -12,6 +12,7 @@ import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import {
   CategoryId,
   Currency,
+  BagItem,
   Lang,
   OrderRecord,
   PaymentMethodId,
@@ -65,6 +66,12 @@ interface StoreContextValue {
   topUpWallet: (amountUsd: number, method: PaymentMethodId) => WalletTransaction;
   filteredProducts: Product[];
   showToast: (message: string) => void;
+  bag: BagItem[];
+  addToBag: (input: Omit<BagItem, "id">) => void;
+  updateBagQty: (id: string, delta: number) => void;
+  removeFromBag: (id: string) => void;
+  clearBag: () => void;
+  checkoutBag: (paymentMethod: PaymentMethodId) => OrderRecord[];
 }
 
 const StoreContext = createContext<StoreContextValue | null>(null);
@@ -82,8 +89,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [transactions, setTransactions] = useState<WalletTransaction[]>(INITIAL_TRANSACTIONS);
   const [selectedCategory, setSelectedCategory] = useState<CategoryId>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [bag, setBag] = useState<BagItem[]>([]);
   const [toast, setToast] = useState<{ id: number; message: string } | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const seqRef = useRef(1);
 
   const showToast = useCallback((message: string) => {
     const id = Date.now();
@@ -161,8 +170,9 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       const finalUsd = Number((pkg.priceUsd * feeMultiplier).toFixed(2));
       const isManual = methodObj?.mode === "manual";
 
+      const nextSeq = seqRef.current++;
       const newOrder: OrderRecord = {
-        id: `ADR-${Math.floor(9500 + Math.random() * 480)}`,
+        id: `ADR-${9500 + nextSeq}`,
         productId: product.id,
         productNameAr: product.nameAr,
         productNameEn: product.nameEn,
@@ -189,7 +199,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       }
 
       const newTx: WalletTransaction = {
-        id: `TX-${Math.floor(8900 + Math.random() * 900)}`,
+        id: `TX-${8900 + nextSeq}`,
         type: "purchase",
         titleAr: `طلب ${product.nameAr} (${pkg.labelAr})`,
         titleEn: `Order ${product.nameEn} (${pkg.labelEn})`,
@@ -232,6 +242,118 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     return newTx;
   }, []);
 
+  const addToBag = useCallback(
+    (input: Omit<BagItem, "id">) => {
+      const cleanTarget = input.targetValue?.trim() || undefined;
+      const qtyToAdd = Math.max(1, input.quantity || 1);
+      const id = `${input.product.id}::${input.pkg.id}::${cleanTarget ?? ""}`;
+
+      setBag((prev) => {
+        const existing = prev.find((item) => item.id === id);
+        if (existing) {
+          return prev.map((item) =>
+            item.id === id
+              ? {
+                  ...item,
+                  quantity: Math.min(20, item.quantity + qtyToAdd),
+                  verifiedPlayerName:
+                    input.verifiedPlayerName || item.verifiedPlayerName,
+                }
+              : item
+          );
+        }
+        return [
+          ...prev,
+          {
+            id,
+            product: input.product,
+            pkg: input.pkg,
+            quantity: Math.min(20, qtyToAdd),
+            targetValue: cleanTarget,
+            verifiedPlayerName: input.verifiedPlayerName,
+          },
+        ];
+      });
+
+      showToast(
+        lang === "ar"
+          ? `تمت إضافة ${input.product.nameAr} للسلة`
+          : `Added ${input.product.nameEn} to bag`
+      );
+    },
+    [lang, showToast]
+  );
+
+  const updateBagQty = useCallback((id: string, delta: number) => {
+    setBag((prev) =>
+      prev
+        .map((item) =>
+          item.id === id
+            ? { ...item, quantity: Math.min(20, item.quantity + delta) }
+            : item
+        )
+        .filter((item) => item.quantity > 0)
+    );
+  }, []);
+
+  const removeFromBag = useCallback((id: string) => {
+    setBag((prev) => prev.filter((item) => item.id !== id));
+  }, []);
+
+  const clearBag = useCallback(() => {
+    setBag([]);
+  }, []);
+
+  const checkoutBag = useCallback(
+    (paymentMethod: PaymentMethodId): OrderRecord[] => {
+      if (bag.length === 0) return [];
+      const methodObj = PAYMENT_METHODS.find((m) => m.id === paymentMethod);
+      const feeMultiplier = methodObj ? 1 + methodObj.feePercent / 100 : 1;
+      const totalDueUsd = bag.reduce(
+        (sum, item) =>
+          sum + Number((item.pkg.priceUsd * item.quantity * feeMultiplier).toFixed(2)),
+        0
+      );
+
+      if (paymentMethod === "wallet" && totalDueUsd > walletBalanceUsd) {
+        showToast(
+          lang === "ar"
+            ? "رصيد المحفظة غير كافٍ لإتمام السلة"
+            : "Insufficient wallet balance for bag total"
+        );
+        return [];
+      }
+
+      const createdOrders = bag.map((item) => {
+        const scaledPkg: ProductPackage =
+          item.quantity > 1
+            ? {
+                ...item.pkg,
+                priceUsd: Number((item.pkg.priceUsd * item.quantity).toFixed(2)),
+                labelAr: `${item.pkg.labelAr} ×${item.quantity}`,
+                labelEn: `${item.pkg.labelEn} ×${item.quantity}`,
+              }
+            : item.pkg;
+        return placeOrder({
+          product: item.product,
+          pkg: scaledPkg,
+          paymentMethod,
+          targetValue: item.targetValue,
+          verifiedPlayerName: item.verifiedPlayerName,
+        });
+      });
+
+      setBag([]);
+      showToast(
+        lang === "ar"
+          ? `تم تأكيد ${createdOrders.length} طلبات من السلة`
+          : `Confirmed ${createdOrders.length} bag order(s)`
+      );
+      return createdOrders;
+    },
+    [bag, lang, placeOrder, showToast, walletBalanceUsd]
+  );
+
   const filteredProducts = PRODUCTS.filter((p) => {
     const matchesCategory = selectedCategory === "all" || p.category === selectedCategory;
     if (!matchesCategory) return false;
@@ -270,6 +392,12 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         topUpWallet,
         filteredProducts,
         showToast,
+        bag,
+        addToBag,
+        updateBagQty,
+        removeFromBag,
+        clearBag,
+        checkoutBag,
       }}
     >
       <MotionConfig reducedMotion="user">

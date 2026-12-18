@@ -348,6 +348,19 @@ export function V4ObsidianStage({
         }}
       />
 
+      {/* Subtle cropped corner brand watermark */}
+      <div
+        aria-hidden="true"
+        className="absolute inset-0 overflow-hidden pointer-events-none select-none"
+      >
+        <div
+          className="absolute -bottom-5 -end-5 opacity-[0.045] rotate-[-14deg]"
+          style={{ color: outOfStock ? "#71717A" : glowColor }}
+        >
+          <V4BrandEmblem productId={product.id} size={94} />
+        </div>
+      </div>
+
       {/* Hover/focus radial brand intensification */}
       {!showcaseMode && !outOfStock && (
         <div

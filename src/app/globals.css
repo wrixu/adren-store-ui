@@ -106,10 +106,37 @@ html[lang="en"] body {
   will-change: transform, opacity;
 }
 
+@keyframes stubRevealSheen {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateX(220%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+.v4-micro-grid {
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.032) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.032) 1px, transparent 1px);
+  background-size: 36px 36px;
+}
+
+.v4-stub-reveal-sheen {
+  animation: stubRevealSheen 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  will-change: transform, opacity;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .adren-aura-breath,
   .adren-border-beam,
-  .adren-metallic-sheen {
+  .adren-metallic-sheen,
+  .v4-stub-reveal-sheen {
     animation: none !important;
   }
 }

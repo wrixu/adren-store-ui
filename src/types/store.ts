@@ -105,3 +105,12 @@ export interface TopBuyer {
   favoriteCategoryEn: string;
   streakDays: number;
 }
+
+export interface BagItem {
+  id: string;
+  product: Product;
+  pkg: ProductPackage;
+  quantity: number;
+  targetValue?: string;
+  verifiedPlayerName?: string;
+}
