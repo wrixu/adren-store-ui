@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowUpDown,
   BarChart3,
@@ -34,6 +35,7 @@ import {
 } from "@/components/v4/V4BrandArtwork";
 import { V4AuthOverlay } from "@/components/v4/V4AuthOverlay";
 import { V4ProductModal } from "@/components/v4/V4ProductModal";
+import { AnimatedPrice } from "@/components/v4/AnimatedNumber";
 import { WalletView } from "@/components/views/WalletView";
 import { OrdersView } from "@/components/views/OrdersView";
 import { TopBuyersView } from "@/components/views/TopBuyersView";
@@ -84,7 +86,24 @@ const LIVE_DISPATCHES = [
     ar: "إصدار اشتراك ChatGPT Plus 1M · منذ 27 ثانية",
     en: "ChatGPT Plus 1M issued · 27s ago",
   },
+  {
+    ar: "شحن 520 جوهرة فري فاير لـ 2891*** · منذ 35 ثانية",
+    en: "520 Free Fire Diamonds sent to 2891*** · 35s ago",
+  },
+  {
+    ar: "تسليم بطاقة $20 Steam Global فورية · منذ 42 ثانية",
+    en: "$20 Steam Global PIN delivered · 42s ago",
+  },
 ];
+
+const GRID_STAGGER_VARIANTS = {
+  hidden: {},
+  show: {
+    transition: {
+      staggerChildren: 0.04,
+    },
+  },
+};
 
 export default function V4ObsidianPage() {
   const {
@@ -93,8 +112,6 @@ export default function V4ObsidianPage() {
     toggleLang,
     toggleCurrency,
     walletBalanceUsd,
-    formatPrice,
-    formatPriceParts,
     selectedCategory,
     setSelectedCategory,
     searchQuery,
@@ -105,6 +122,7 @@ export default function V4ObsidianPage() {
 
   const [activeTab, setActiveTab] = useState<ActiveTab>("store");
   const [deckIndex, setDeckIndex] = useState<number>(0);
+  const [deckDir, setDeckDir] = useState<number>(1);
   const [liveTick, setLiveTick] = useState<number>(0);
   const [inStockOnly, setInStockOnly] = useState<boolean>(false);
   const [sortMode, setSortMode] = useState<"featured" | "price_asc" | "alpha">(
@@ -118,10 +136,12 @@ export default function V4ObsidianPage() {
     outOfStock: boolean;
   } | null>(null);
 
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+
   useEffect(() => {
     const timer = setInterval(() => {
       setLiveTick((prev) => (prev + 1) % LIVE_DISPATCHES.length);
-    }, 3600);
+    }, 4000);
     return () => clearInterval(timer);
   }, []);
 
@@ -155,6 +175,13 @@ export default function V4ObsidianPage() {
     activeDeckProduct.packages.find(
       (pk) => pk.id === activeDeckProduct.defaultPackageId
     ) || activeDeckProduct.packages[0];
+
+  const stepDeck = (delta: number) => {
+    setDeckDir(delta);
+    setDeckIndex(
+      (prev) => (prev + delta + deckProducts.length) % deckProducts.length
+    );
+  };
 
   const displayedProducts = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -216,17 +243,19 @@ export default function V4ObsidianPage() {
     );
   };
 
+  const staggerKey = `${selectedCategory}-${inStockOnly}-${viewMode}-${sortMode}`;
+
   return (
     <div
-      className="min-h-dvh bg-[#050507] text-white relative overflow-x-hidden pb-20 md:pb-12"
+      className="min-h-dvh bg-[#050507] text-white relative overflow-x-hidden pb-28 md:pb-12"
       dir={isAr ? "rtl" : "ltr"}
     >
-      {/* Subtle Top Obsidian Edge Light (Non-fixed, zero scroll repaint) */}
+      {/* Subtle Breathing Ambient Emerald / Dark-Slate Radial Aura */}
       <div
-        className="absolute top-0 inset-x-0 h-[320px] pointer-events-none"
+        className="adren-aura-breath absolute top-0 inset-x-0 h-[360px] pointer-events-none"
         style={{
           background:
-            "radial-gradient(ellipse 70% 55% at 50% -15%, rgba(255,255,255,0.08), transparent 72%)",
+            "radial-gradient(ellipse 68% 58% at 30% 0%, rgba(16,185,129,0.13), transparent 70%), radial-gradient(ellipse 55% 48% at 75% 8%, rgba(51,65,85,0.22), transparent 70%)",
         }}
       />
 
@@ -256,7 +285,7 @@ export default function V4ObsidianPage() {
             </div>
           </div>
 
-          {/* Desktop Workspace Tabs */}
+          {/* Desktop Workspace Tabs with layoutId Spring Indicator */}
           <nav className="hidden md:flex items-center gap-1 h-full">
             {navTabs.map((t) => {
               const Icon = t.icon;
@@ -277,7 +306,15 @@ export default function V4ObsidianPage() {
                   />
                   <span>{t.label}</span>
                   {active && (
-                    <span className="absolute bottom-0 inset-x-2 h-[2px] bg-white rounded-t" />
+                    <motion.span
+                      layoutId="v4-desktop-nav-indicator"
+                      transition={{
+                        type: "spring",
+                        stiffness: 460,
+                        damping: 34,
+                      }}
+                      className="absolute bottom-0 inset-x-2 h-[2px] bg-white rounded-t"
+                    />
                   )}
                 </button>
               );
@@ -286,36 +323,40 @@ export default function V4ObsidianPage() {
 
           {/* Controls */}
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <button
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.95 }}
               onClick={toggleLang}
               className="rounded-full border border-white/[0.1] bg-[#0B0B0F] px-2 sm:px-2.5 py-1.5 text-[11px] font-semibold text-zinc-300 hover:border-white/25 transition-colors inline-flex items-center gap-1 whitespace-nowrap"
             >
               <Globe className="w-3 h-3 text-zinc-500" />
               <span>{isAr ? "EN" : "AR"}</span>
-            </button>
+            </motion.button>
 
-            <button
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.95 }}
               onClick={toggleCurrency}
               className="rounded-full border border-white/[0.1] bg-[#0B0B0F] px-2 sm:px-2.5 py-1.5 text-[11px] font-semibold tabular-nums text-zinc-300 hover:border-white/25 transition-colors whitespace-nowrap"
             >
               {currency}
-            </button>
+            </motion.button>
 
-            <button
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.96 }}
               onClick={() => setActiveTab("wallet")}
-              className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-[#0E0E13] px-3 py-1.5 text-xs font-semibold text-white tabular-nums hover:border-white/30 transition-colors whitespace-nowrap"
+              className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-[#0E0E13] px-3 py-1.5 text-xs font-semibold text-white hover:border-white/30 transition-colors whitespace-nowrap"
             >
               <Wallet className="w-3.5 h-3.5 text-emerald-400" />
-              <span>{formatPrice(walletBalanceUsd)}</span>
-            </button>
+              <AnimatedPrice usd={walletBalanceUsd} />
+            </motion.button>
 
-            <button
+            <motion.button
               type="button"
+              whileTap={{ scale: 0.95 }}
               onClick={() => setAuthOpen(true)}
-              className="rounded-full bg-white hover:bg-emerald-400 px-3 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-bold text-[#050507] inline-flex items-center gap-1.5 transition-colors active:scale-95 whitespace-nowrap"
+              className="rounded-full bg-white hover:bg-emerald-400 px-3 sm:px-3.5 py-1.5 text-[11px] sm:text-xs font-bold text-[#050507] inline-flex items-center gap-1.5 transition-colors whitespace-nowrap"
             >
               {signedInUser ? (
                 <>
@@ -330,449 +371,535 @@ export default function V4ObsidianPage() {
                   <span>{isAr ? "دخول" : "Sign In"}</span>
                 </>
               )}
-            </button>
+            </motion.button>
           </div>
         </div>
 
-        {/* Mobile Rate + Wallet Bar */}
+        {/* Mobile Rate + Rolling Wallet Bar */}
         <div className="flex sm:hidden items-center justify-between border-t border-white/[0.06] px-3 py-1.5 text-[10px]">
-          <span className="font-mono text-zinc-400 tabular-nums">
+          <span dir="ltr" className="font-mono text-zinc-400 tabular-nums">
             {copy.exchangeLabel}
           </span>
           <button
             type="button"
             onClick={() => setActiveTab("wallet")}
-            className="inline-flex items-center gap-1 font-bold text-white tabular-nums"
+            className="inline-flex items-center gap-1 font-bold text-white"
           >
             <Wallet className="w-3 h-3 text-emerald-400" />
-            <span>{formatPrice(walletBalanceUsd)}</span>
+            <AnimatedPrice usd={walletBalanceUsd} />
           </button>
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto max-w-6xl px-3.5 sm:px-6 pt-4 sm:pt-6 space-y-6">
-        {activeTab === "store" && (
-          <>
-            {/* Live Activity Ticker (Makes the store feel alive) */}
-            <div className="flex items-center justify-between gap-3 rounded-full border border-white/[0.08] bg-[#0B0B0F] px-3.5 py-2 text-[11px]">
-              <div className="flex items-center gap-2 min-w-0">
-                <span className="w-2 h-2 rounded-full bg-emerald-400 shrink-0" />
-                <span className="text-emerald-400 font-semibold shrink-0">
-                  {isAr ? "مباشر" : "LIVE"}
-                </span>
-                <span className="text-zinc-600">·</span>
-                <span className="text-zinc-300 truncate">
-                  {isAr
-                    ? LIVE_DISPATCHES[liveTick].ar
-                    : LIVE_DISPATCHES[liveTick].en}
-                </span>
-              </div>
-              <span
-                dir="ltr"
-                className="hidden sm:inline font-mono text-[10px] text-zinc-500 shrink-0"
-              >
-                AVG 8s DISPATCH
-              </span>
-            </div>
+      <main className="relative z-10 mx-auto max-w-6xl px-3.5 sm:px-6 pt-3.5 sm:pt-6">
+        <AnimatePresence mode="wait">
+          <motion.div
+            key={activeTab}
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -6 }}
+            transition={{ duration: 0.16, ease: "easeOut" }}
+            className="space-y-4 sm:space-y-6"
+          >
+            {activeTab === "store" && (
+              <>
+                {/* Live Activity Ticker with Pulsing Radar Ring + Slide/Fade */}
+                <div className="flex items-center justify-between gap-3 rounded-full border border-white/[0.08] bg-[#0B0B0F] px-3.5 py-2 text-[11px] overflow-hidden">
+                  <div className="flex items-center gap-2 min-w-0 flex-1">
+                    <span className="relative flex h-2 w-2 shrink-0">
+                      <span className="animate-ping motion-reduce:animate-none absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400" />
+                    </span>
+                    <span className="text-emerald-400 font-semibold shrink-0">
+                      {isAr ? "مباشر" : "LIVE"}
+                    </span>
+                    <span className="text-zinc-600 shrink-0">·</span>
 
-            {/* Pinterest-Grade Editorial Hero + Interactive Fanned Card Stack */}
-            <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
-              {/* Left Editorial Command Column */}
-              <div className="lg:col-span-7 space-y-4">
-                <div className="space-y-2">
-                  <h1
-                    className={`text-2xl sm:text-4xl font-bold text-white leading-tight ${
-                      isAr ? "" : "font-display tracking-tight"
-                    }`}
-                  >
-                    {isAr
-                      ? "اشحن ألعابك وبطاقاتك في ثوانٍ."
-                      : "Digital Keys. Zero Wait."}
-                  </h1>
-                  <p className="text-xs sm:text-sm text-zinc-400 max-w-xl leading-relaxed">
-                    {isAr
-                      ? "متجر أدرين الرقمي: شحن ID فوري، أكواد رسمية، واشتراكات AI بضمان كامل وتغطية فورية."
-                      : "Instant Player ID top-ups, official gift pins, and AI passes backed by real-time fulfillment."}
-                  </p>
-                </div>
-
-                {/* Inline Search Bar */}
-                <div className="relative">
-                  <Search className="w-4 h-4 text-zinc-500 absolute top-1/2 -translate-y-1/2 start-4" />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder={copy.searchPlaceholder}
-                    className="w-full rounded-2xl border border-white/[0.1] bg-[#0B0B0F] ps-11 pe-4 py-3 text-xs sm:text-sm text-white placeholder:text-zinc-500 outline-none focus:border-white/35 transition-colors"
-                  />
-                </div>
-
-                {/* 1-Tap Hot Brand Quick-Jump Chips */}
-                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
-                  {quickChips.map((chip) => {
-                    const cfg = getVisualConfig(chip.id);
-                    return (
-                      <button
-                        key={chip.id}
-                        type="button"
-                        onClick={() =>
-                          setModalState({ product: chip, outOfStock: false })
-                        }
-                        className="shrink-0 rounded-full border border-white/[0.09] bg-[#0B0B0F] hover:border-white/30 px-3 py-1.5 inline-flex items-center gap-2 text-[11px] font-medium text-zinc-200 transition-colors"
-                      >
-                        <span
-                          className="w-4 h-4 rounded-full flex items-center justify-center"
-                          style={{ backgroundColor: `${cfg.spotlightHex}30` }}
+                    <div className="relative h-4 flex-1 overflow-hidden">
+                      <AnimatePresence mode="wait" initial={false}>
+                        <motion.span
+                          key={liveTick}
+                          initial={{ opacity: 0, y: 8 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          exit={{ opacity: 0, y: -8 }}
+                          transition={{ duration: 0.2, ease: "easeOut" }}
+                          className="block text-zinc-300 truncate leading-4"
                         >
-                          <V4BrandEmblem productId={chip.id} size={11} />
-                        </span>
-                        <span className="whitespace-nowrap">{chip.brandTag}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {/* Right Interactive Fanned 3-Card Deck */}
-              <div className="lg:col-span-5">
-                <div className="relative">
-                  {/* Subtle stacked ghost layers behind active card on desktop */}
-                  <div className="hidden lg:block absolute inset-x-4 -bottom-2.5 h-full rounded-3xl border border-white/[0.06] bg-[#09090D] -rotate-2 pointer-events-none" />
-                  <div className="hidden lg:block absolute inset-x-2 -bottom-1.5 h-full rounded-3xl border border-white/[0.08] bg-[#0C0C11] rotate-1 pointer-events-none" />
-
-                  <div
-                    onClick={() =>
-                      setModalState({
-                        product: activeDeckProduct,
-                        outOfStock: false,
-                      })
-                    }
-                    role="button"
-                    tabIndex={0}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" || e.key === " ") {
-                        e.preventDefault();
-                        setModalState({
-                          product: activeDeckProduct,
-                          outOfStock: false,
-                        });
-                      }
-                    }}
-                    className="relative rounded-3xl border border-white/[0.14] bg-[#0B0B0F] overflow-hidden cursor-pointer transition-transform duration-150 active:scale-[0.99] hover:border-white/30"
+                          {isAr
+                            ? LIVE_DISPATCHES[liveTick].ar
+                            : LIVE_DISPATCHES[liveTick].en}
+                        </motion.span>
+                      </AnimatePresence>
+                    </div>
+                  </div>
+                  <span
+                    dir="ltr"
+                    className="hidden sm:inline font-mono text-[10px] text-zinc-500 shrink-0"
                   >
-                    {/* Top specular brand rim */}
-                    <div
-                      className="h-[2px] w-full"
-                      style={{
-                        background: `linear-gradient(90deg, transparent 5%, ${activeDeckCfg.spotlightHex} 50%, transparent 95%)`,
-                      }}
-                    />
+                    AVG 8s DISPATCH
+                  </span>
+                </div>
 
-                    {/* Brand radial spotlight */}
+                {/* Editorial Hero + Interactive Border-Beam Card Deck */}
+                <section className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-center">
+                  {/* Left Editorial Command Column */}
+                  <div className="lg:col-span-7 space-y-3 sm:space-y-4">
+                    <div className="space-y-1.5 sm:space-y-2">
+                      <h1
+                        className={`text-xl sm:text-4xl font-bold text-white leading-tight ${
+                          isAr ? "" : "font-display tracking-tight"
+                        }`}
+                      >
+                        {isAr
+                          ? "اشحن ألعابك وبطاقاتك في ثوانٍ."
+                          : "Digital Keys. Zero Wait."}
+                      </h1>
+                      <p className="text-xs sm:text-sm text-zinc-400 max-w-xl leading-relaxed">
+                        {isAr
+                          ? "متجر أدرين الرقمي: شحن ID فوري، أكواد رسمية، واشتراكات AI بضمان كامل."
+                          : "Instant Player ID top-ups, official gift pins, and AI passes backed by real-time fulfillment."}
+                      </p>
+                    </div>
+
+                    {/* Inline Search Bar */}
+                    <div className="relative">
+                      <Search className="w-4 h-4 text-zinc-500 absolute top-1/2 -translate-y-1/2 start-4" />
+                      <input
+                        type="text"
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder={copy.searchPlaceholder}
+                        className="w-full rounded-2xl border border-white/[0.1] bg-[#0B0B0F] ps-11 pe-4 py-2.5 sm:py-3 text-xs sm:text-sm text-white placeholder:text-zinc-500 outline-none focus:border-white/35 transition-colors"
+                      />
+                    </div>
+
+                    {/* 1-Tap Hot Brand Quick-Jump Chips */}
+                    <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5">
+                      {quickChips.map((chip) => {
+                        const cfg = getVisualConfig(chip.id);
+                        return (
+                          <motion.button
+                            key={chip.id}
+                            type="button"
+                            whileTap={{ scale: 0.94 }}
+                            onClick={() =>
+                              setModalState({ product: chip, outOfStock: false })
+                            }
+                            className="shrink-0 rounded-full border border-white/[0.09] bg-[#0B0B0F] hover:border-white/30 px-3 py-1.5 inline-flex items-center gap-2 text-[11px] font-medium text-zinc-200 transition-colors"
+                          >
+                            <span
+                              className="w-4 h-4 rounded-full flex items-center justify-center"
+                              style={{ backgroundColor: `${cfg.spotlightHex}30` }}
+                            >
+                              <V4BrandEmblem productId={chip.id} size={11} />
+                            </span>
+                            <span className="whitespace-nowrap">
+                              {chip.brandTag}
+                            </span>
+                          </motion.button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  {/* Right Interactive Deck with Animated Emerald Border Beam */}
+                  <div className="lg:col-span-5">
                     <div
-                      className="p-5 sm:p-6 space-y-5 relative"
-                      style={{
-                        background: `radial-gradient(ellipse 90% 75% at 50% 0%, ${activeDeckCfg.spotlightHex}3A 0%, ${activeDeckCfg.spotlightHex}10 55%, #0B0B0F 100%)`,
+                      className="relative"
+                      onTouchStart={(e) => {
+                        if (e.touches[0]) {
+                          touchStartRef.current = {
+                            x: e.touches[0].clientX,
+                            y: e.touches[0].clientY,
+                          };
+                        }
+                      }}
+                      onTouchEnd={(e) => {
+                        if (!touchStartRef.current || !e.changedTouches[0])
+                          return;
+                        const dx =
+                          e.changedTouches[0].clientX - touchStartRef.current.x;
+                        const dy =
+                          e.changedTouches[0].clientY - touchStartRef.current.y;
+                        touchStartRef.current = null;
+                        if (Math.abs(dx) > 36 && Math.abs(dx) > Math.abs(dy)) {
+                          stepDeck(dx < 0 ? 1 : -1);
+                        }
                       }}
                     >
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1.5 rounded-full bg-black/60 border border-white/15 px-2.5 py-1 text-[10px] font-semibold text-white">
-                          <Zap className="w-3 h-3 text-emerald-400" />
-                          <span>
-                            {isAr
-                              ? activeDeckCfg.badgeAr
-                              : activeDeckCfg.badgeEn}
-                          </span>
-                        </span>
+                      {/* Stacked ghost layers on desktop */}
+                      <div className="hidden lg:block absolute inset-x-4 -bottom-2.5 h-full rounded-3xl border border-white/[0.06] bg-[#09090D] -rotate-2 pointer-events-none" />
+                      <div className="hidden lg:block absolute inset-x-2 -bottom-1.5 h-full rounded-3xl border border-white/[0.08] bg-[#0C0C11] rotate-1 pointer-events-none" />
 
+                      {/* Animated Emerald Border Beam Perimeter Wrapper */}
+                      <div className="relative rounded-3xl p-[1.5px] overflow-hidden bg-white/[0.12]">
                         <div
-                          className="flex items-center gap-1"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          <button
-                            type="button"
-                            aria-label="Previous featured card"
-                            onClick={() =>
-                              setDeckIndex(
-                                (prev) =>
-                                  (prev - 1 + deckProducts.length) %
-                                  deckProducts.length
-                              )
-                            }
-                            className="w-7 h-7 rounded-full bg-black/55 border border-white/15 flex items-center justify-center text-zinc-300 hover:text-white"
-                          >
-                            {isAr ? (
-                              <ChevronRight className="w-3.5 h-3.5" />
-                            ) : (
-                              <ChevronLeft className="w-3.5 h-3.5" />
-                            )}
-                          </button>
-                          <button
-                            type="button"
-                            aria-label="Next featured card"
-                            onClick={() =>
-                              setDeckIndex(
-                                (prev) => (prev + 1) % deckProducts.length
-                              )
-                            }
-                            className="w-7 h-7 rounded-full bg-black/55 border border-white/15 flex items-center justify-center text-zinc-300 hover:text-white"
-                          >
-                            {isAr ? (
-                              <ChevronLeft className="w-3.5 h-3.5" />
-                            ) : (
-                              <ChevronRight className="w-3.5 h-3.5" />
-                            )}
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-4">
-                        <div
-                          className="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl border border-white/20 bg-white/[0.07] flex items-center justify-center shrink-0"
+                          className="adren-border-beam absolute top-1/2 left-1/2 w-[170%] aspect-square pointer-events-none"
                           style={{
-                            boxShadow: `0 10px 28px -6px ${activeDeckCfg.spotlightHex}66`,
+                            background:
+                              "conic-gradient(from 0deg, transparent 0deg 285deg, rgba(16,185,129,0.92) 328deg, rgba(255,255,255,0.75) 348deg, transparent 360deg)",
                           }}
-                        >
-                          <V4BrandEmblem
-                            productId={activeDeckProduct.id}
-                            size={30}
-                          />
-                        </div>
-                        <div className="min-w-0 flex-1">
-                          <span
-                            dir="ltr"
-                            className="font-mono text-[10px] text-zinc-400 tracking-wider block"
-                          >
-                            {activeDeckProduct.brandTag}
-                          </span>
-                          <h2 className="text-base sm:text-xl font-bold text-white truncate">
-                            {isAr
-                              ? activeDeckProduct.nameAr
-                              : activeDeckProduct.nameEn}
-                          </h2>
-                          <p className="text-xs text-zinc-400 truncate mt-0.5">
-                            {isAr
-                              ? activeDeckProduct.subtitleAr
-                              : activeDeckProduct.subtitleEn}
-                          </p>
-                        </div>
-                      </div>
+                        />
 
-                      <div className="pt-3.5 border-t border-white/[0.08] flex items-center justify-between gap-3">
-                        <div className="flex items-baseline flex-wrap gap-x-2 gap-y-0.5 min-w-0">
-                          <span className="font-display text-lg sm:text-2xl font-bold tabular-nums text-white whitespace-nowrap">
-                            {formatPrice(activeDeckPkg.priceUsd)}
-                          </span>
-                          <span
-                            dir={
-                              isAr &&
-                              /[\u0600-\u06FF]/.test(activeDeckPkg.labelAr)
-                                ? "rtl"
-                                : "ltr"
-                            }
-                            className="text-[11px] text-emerald-400 font-medium inline-block whitespace-nowrap"
-                          >
-                            {isAr
-                              ? activeDeckPkg.labelAr
-                              : activeDeckPkg.labelEn}
-                          </span>
-                        </div>
-
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
+                        <div
+                          onClick={() =>
                             setModalState({
                               product: activeDeckProduct,
                               outOfStock: false,
-                            });
+                            })
+                          }
+                          role="button"
+                          tabIndex={0}
+                          onKeyDown={(e) => {
+                            if (e.key === "Enter" || e.key === " ") {
+                              e.preventDefault();
+                              setModalState({
+                                product: activeDeckProduct,
+                                outOfStock: false,
+                              });
+                            }
                           }}
-                          className="rounded-full bg-white hover:bg-emerald-400 px-4 py-2 text-xs font-bold text-[#050507] transition-colors active:scale-95 shrink-0"
+                          className="relative z-10 rounded-[22.5px] bg-[#0B0B0F] overflow-hidden cursor-pointer"
                         >
-                          {copy.quickOrder}
-                        </button>
+                          <div
+                            className="p-4 sm:p-6 space-y-4 sm:space-y-5 relative"
+                            style={{
+                              background: `radial-gradient(ellipse 90% 75% at 50% 0%, ${activeDeckCfg.spotlightHex}3A 0%, ${activeDeckCfg.spotlightHex}10 55%, #0B0B0F 100%)`,
+                            }}
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="inline-flex items-center gap-1.5 rounded-full bg-black/60 border border-white/15 px-2.5 py-1 text-[10px] font-semibold text-white">
+                                <Zap className="w-3 h-3 text-emerald-400" />
+                                <span>
+                                  {isAr
+                                    ? activeDeckCfg.badgeAr
+                                    : activeDeckCfg.badgeEn}
+                                </span>
+                              </span>
+
+                              <div
+                                className="flex items-center gap-1"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <motion.button
+                                  type="button"
+                                  whileTap={{ scale: 0.9 }}
+                                  aria-label="Previous featured card"
+                                  onClick={() => stepDeck(-1)}
+                                  className="w-7 h-7 rounded-full bg-black/55 border border-white/15 flex items-center justify-center text-zinc-300 hover:text-white"
+                                >
+                                  {isAr ? (
+                                    <ChevronRight className="w-3.5 h-3.5" />
+                                  ) : (
+                                    <ChevronLeft className="w-3.5 h-3.5" />
+                                  )}
+                                </motion.button>
+                                <motion.button
+                                  type="button"
+                                  whileTap={{ scale: 0.9 }}
+                                  aria-label="Next featured card"
+                                  onClick={() => stepDeck(1)}
+                                  className="w-7 h-7 rounded-full bg-black/55 border border-white/15 flex items-center justify-center text-zinc-300 hover:text-white"
+                                >
+                                  {isAr ? (
+                                    <ChevronLeft className="w-3.5 h-3.5" />
+                                  ) : (
+                                    <ChevronRight className="w-3.5 h-3.5" />
+                                  )}
+                                </motion.button>
+                              </div>
+                            </div>
+
+                            <AnimatePresence mode="wait" initial={false}>
+                              <motion.div
+                                key={activeDeckProduct.id}
+                                initial={{ opacity: 0, x: deckDir * 16 }}
+                                animate={{ opacity: 1, x: 0 }}
+                                exit={{ opacity: 0, x: -deckDir * 16 }}
+                                transition={{ duration: 0.18, ease: "easeOut" }}
+                                className="flex items-center gap-3.5 sm:gap-4"
+                              >
+                                <div
+                                  className="w-13 h-13 sm:w-16 sm:h-16 rounded-2xl border border-white/20 bg-white/[0.07] flex items-center justify-center shrink-0"
+                                  style={{
+                                    boxShadow: `0 10px 28px -6px ${activeDeckCfg.spotlightHex}66`,
+                                  }}
+                                >
+                                  <V4BrandEmblem
+                                    productId={activeDeckProduct.id}
+                                    size={28}
+                                  />
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                  <span
+                                    dir="ltr"
+                                    className="font-mono text-[10px] text-zinc-400 tracking-wider block"
+                                  >
+                                    {activeDeckProduct.brandTag}
+                                  </span>
+                                  <h2 className="text-base sm:text-xl font-bold text-white truncate">
+                                    {isAr
+                                      ? activeDeckProduct.nameAr
+                                      : activeDeckProduct.nameEn}
+                                  </h2>
+                                  <p className="text-xs text-zinc-400 truncate mt-0.5">
+                                    {isAr
+                                      ? activeDeckProduct.subtitleAr
+                                      : activeDeckProduct.subtitleEn}
+                                  </p>
+                                </div>
+                              </motion.div>
+                            </AnimatePresence>
+
+                            <div className="pt-3 border-t border-white/[0.08] flex items-center justify-between gap-3">
+                              <div className="flex items-baseline flex-wrap gap-x-2 gap-y-0.5 min-w-0">
+                                <AnimatedPrice
+                                  usd={activeDeckPkg.priceUsd}
+                                  className="font-display text-lg sm:text-2xl font-bold text-white whitespace-nowrap"
+                                />
+                                <span
+                                  dir={
+                                    isAr &&
+                                    /[\u0600-\u06FF]/.test(activeDeckPkg.labelAr)
+                                      ? "rtl"
+                                      : "ltr"
+                                  }
+                                  className="text-[11px] text-emerald-400 font-medium inline-block whitespace-nowrap"
+                                >
+                                  {isAr
+                                    ? activeDeckPkg.labelAr
+                                    : activeDeckPkg.labelEn}
+                                </span>
+                              </div>
+
+                              <motion.button
+                                type="button"
+                                whileTap={{ scale: 0.94 }}
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setModalState({
+                                    product: activeDeckProduct,
+                                    outOfStock: false,
+                                  });
+                                }}
+                                className="rounded-full bg-white hover:bg-emerald-400 px-4 py-2 text-xs font-bold text-[#050507] transition-colors shrink-0"
+                              >
+                                {copy.quickOrder}
+                              </motion.button>
+                            </div>
+                          </div>
+                        </div>
                       </div>
                     </div>
                   </div>
-                </div>
-              </div>
-            </section>
+                </section>
 
-            {/* Category Rail + Filter Controls */}
-            <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-y border-white/[0.07] py-3">
-              <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                {CATEGORIES.map((cat) => {
-                  const active = selectedCategory === cat.id;
-                  const count =
-                    cat.id === "all"
-                      ? allV4Products.length
-                      : allV4Products.filter((p) => p.category === cat.id)
-                          .length;
-                  return (
-                    <button
-                      key={cat.id}
+                {/* Category Rail (layoutId Spring Pill) + Filter Controls */}
+                <section className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-y border-white/[0.07] py-2.5 sm:py-3">
+                  <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+                    {CATEGORIES.map((cat) => {
+                      const active = selectedCategory === cat.id;
+                      const count =
+                        cat.id === "all"
+                          ? allV4Products.length
+                          : allV4Products.filter((p) => p.category === cat.id)
+                              .length;
+                      return (
+                        <button
+                          key={cat.id}
+                          type="button"
+                          onClick={() => setSelectedCategory(cat.id)}
+                          className={`relative shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 transition-colors z-10 ${
+                            active
+                              ? "text-[#050507] font-bold"
+                              : "text-zinc-400 hover:text-white"
+                          }`}
+                        >
+                          {active && (
+                            <motion.span
+                              layoutId="v4-category-pill"
+                              transition={{
+                                type: "spring",
+                                stiffness: 460,
+                                damping: 34,
+                              }}
+                              className="absolute inset-0 rounded-full bg-white -z-10"
+                            />
+                          )}
+                          {!active && (
+                            <span className="absolute inset-0 rounded-full bg-[#0B0B0F] border border-white/[0.08] -z-20" />
+                          )}
+                          <span>{isAr ? cat.labelAr : cat.labelEn}</span>
+                          <span
+                            className={`text-[10px] font-mono tabular-nums ${
+                              active ? "text-zinc-700" : "text-zinc-500"
+                            }`}
+                          >
+                            {count}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-auto">
+                    <motion.button
                       type="button"
-                      onClick={() => setSelectedCategory(cat.id)}
-                      className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${
-                        active
-                          ? "bg-white text-[#050507] font-bold"
-                          : "bg-[#0B0B0F] text-zinc-400 border border-white/[0.08] hover:text-white"
+                      whileTap={{ scale: 0.95 }}
+                      onClick={() => setInStockOnly((prev) => !prev)}
+                      className={`rounded-full border px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${
+                        inStockOnly
+                          ? "border-emerald-500/45 bg-emerald-500/15 text-emerald-300"
+                          : "border-white/[0.08] bg-[#0B0B0F] text-zinc-300 hover:border-white/25"
                       }`}
                     >
-                      <span>{isAr ? cat.labelAr : cat.labelEn}</span>
-                      <span
-                        className={`text-[10px] font-mono tabular-nums ${
-                          active ? "text-zinc-700" : "text-zinc-500"
+                      <Check
+                        className={`w-3.5 h-3.5 ${
+                          inStockOnly ? "text-emerald-400" : "text-zinc-500"
+                        }`}
+                      />
+                      <span>{isAr ? "المتوفر" : "In stock"}</span>
+                    </motion.button>
+
+                    <motion.button
+                      type="button"
+                      whileTap={{ scale: 0.95 }}
+                      onClick={cycleSort}
+                      className="rounded-full border border-white/[0.08] bg-[#0B0B0F] hover:border-white/25 px-3 py-1.5 text-xs font-medium text-zinc-300 inline-flex items-center gap-1.5 transition-colors"
+                    >
+                      <ArrowUpDown className="w-3.5 h-3.5 text-zinc-500" />
+                      <span className="font-mono text-[11px]">
+                        {sortMode === "featured"
+                          ? isAr
+                            ? "الأبرز"
+                            : "Top"
+                          : sortMode === "price_asc"
+                          ? isAr
+                            ? "السعر ↑"
+                            : "Price ↑"
+                          : "A → Z"}
+                      </span>
+                    </motion.button>
+
+                    <div className="inline-flex rounded-full border border-white/[0.08] bg-[#0B0B0F] p-0.5">
+                      <button
+                        type="button"
+                        onClick={() => setViewMode("grid")}
+                        aria-label="Grid view"
+                        className={`p-1.5 rounded-full transition-colors ${
+                          viewMode === "grid"
+                            ? "bg-white text-[#050507]"
+                            : "text-zinc-500 hover:text-zinc-200"
                         }`}
                       >
-                        {count}
-                      </span>
+                        <LayoutGrid className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setViewMode("list")}
+                        aria-label="List view"
+                        className={`p-1.5 rounded-full transition-colors ${
+                          viewMode === "list"
+                            ? "bg-white text-[#050507]"
+                            : "text-zinc-500 hover:text-zinc-200"
+                        }`}
+                      >
+                        <List className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </section>
+
+                {/* Staggered Obsidian Collectible Grid / List */}
+                {displayedProducts.length === 0 ? (
+                  <div className="rounded-2xl border border-white/[0.08] bg-[#0B0B0F] p-12 text-center space-y-3">
+                    <Package className="w-8 h-8 text-zinc-500 mx-auto" />
+                    <h3 className="text-sm font-semibold">
+                      {copy.noResultsTitle}
+                    </h3>
+                    <p className="text-xs text-zinc-400">{copy.noResultsBody}</p>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedCategory("all");
+                        setSearchQuery("");
+                        setInStockOnly(false);
+                      }}
+                      className="rounded-full bg-white px-5 py-2 text-xs font-bold text-[#050507]"
+                    >
+                      {copy.resetFilters}
                     </button>
-                  );
-                })}
-              </div>
-
-              <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-auto">
-                <button
-                  type="button"
-                  onClick={() => setInStockOnly((prev) => !prev)}
-                  className={`rounded-full border px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 transition-colors ${
-                    inStockOnly
-                      ? "border-emerald-500/45 bg-emerald-500/15 text-emerald-300"
-                      : "border-white/[0.08] bg-[#0B0B0F] text-zinc-300 hover:border-white/25"
-                  }`}
-                >
-                  <Check
-                    className={`w-3.5 h-3.5 ${
-                      inStockOnly ? "text-emerald-400" : "text-zinc-500"
-                    }`}
-                  />
-                  <span>{isAr ? "المتوفر" : "In stock"}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={cycleSort}
-                  className="rounded-full border border-white/[0.08] bg-[#0B0B0F] hover:border-white/25 px-3 py-1.5 text-xs font-medium text-zinc-300 inline-flex items-center gap-1.5 transition-colors"
-                >
-                  <ArrowUpDown className="w-3.5 h-3.5 text-zinc-500" />
-                  <span className="font-mono text-[11px]">
-                    {sortMode === "featured"
-                      ? isAr
-                        ? "الأبرز"
-                        : "Top"
-                      : sortMode === "price_asc"
-                      ? isAr
-                        ? "السعر ↑"
-                        : "Price ↑"
-                      : "A → Z"}
-                  </span>
-                </button>
-
-                <div className="inline-flex rounded-full border border-white/[0.08] bg-[#0B0B0F] p-0.5">
-                  <button
-                    type="button"
-                    onClick={() => setViewMode("grid")}
-                    aria-label="Grid view"
-                    className={`p-1.5 rounded-full transition-colors ${
-                      viewMode === "grid"
-                        ? "bg-white text-[#050507]"
-                        : "text-zinc-500 hover:text-zinc-200"
-                    }`}
+                  </div>
+                ) : viewMode === "grid" ? (
+                  <motion.div
+                    key={staggerKey}
+                    variants={GRID_STAGGER_VARIANTS}
+                    initial="hidden"
+                    animate="show"
+                    className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 [contain:layout_style]"
                   >
-                    <LayoutGrid className="w-3.5 h-3.5" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setViewMode("list")}
-                    aria-label="List view"
-                    className={`p-1.5 rounded-full transition-colors ${
-                      viewMode === "list"
-                        ? "bg-white text-[#050507]"
-                        : "text-zinc-500 hover:text-zinc-200"
-                    }`}
+                    {displayedProducts.map((product) => {
+                      const defaultPkg =
+                        product.packages.find(
+                          (pk) => pk.id === product.defaultPackageId
+                        ) || product.packages[0];
+                      const isOos = defaultPkg.stock === 0;
+                      return (
+                        <V4CollectibleCard
+                          key={product.id}
+                          product={product}
+                          lang={lang}
+                          priceUsd={defaultPkg.priceUsd}
+                          currency={currency}
+                          outOfStock={isOos}
+                          onSelect={() =>
+                            setModalState({ product, outOfStock: isOos })
+                          }
+                        />
+                      );
+                    })}
+                  </motion.div>
+                ) : (
+                  <motion.div
+                    key={staggerKey}
+                    variants={GRID_STAGGER_VARIANTS}
+                    initial="hidden"
+                    animate="show"
+                    className="space-y-2.5 [contain:layout_style]"
                   >
-                    <List className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              </div>
-            </section>
-
-            {/* 60FPS Obsidian Collectible Cards */}
-            {displayedProducts.length === 0 ? (
-              <div className="rounded-2xl border border-white/[0.08] bg-[#0B0B0F] p-12 text-center space-y-3">
-                <Package className="w-8 h-8 text-zinc-500 mx-auto" />
-                <h3 className="text-sm font-semibold">{copy.noResultsTitle}</h3>
-                <p className="text-xs text-zinc-400">{copy.noResultsBody}</p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSelectedCategory("all");
-                    setSearchQuery("");
-                    setInStockOnly(false);
-                  }}
-                  className="rounded-full bg-white px-5 py-2 text-xs font-bold text-[#050507]"
-                >
-                  {copy.resetFilters}
-                </button>
-              </div>
-            ) : viewMode === "grid" ? (
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 [contain:layout_style]">
-                {displayedProducts.map((product) => {
-                  const defaultPkg =
-                    product.packages.find(
-                      (pk) => pk.id === product.defaultPackageId
-                    ) || product.packages[0];
-                  const isOos = defaultPkg.stock === 0;
-                  return (
-                    <V4CollectibleCard
-                      key={product.id}
-                      product={product}
-                      lang={lang}
-                      formattedPrice={formatPrice(defaultPkg.priceUsd)}
-                      priceParts={formatPriceParts(defaultPkg.priceUsd)}
-                      outOfStock={isOos}
-                      onSelect={() =>
-                        setModalState({ product, outOfStock: isOos })
-                      }
-                    />
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="space-y-2.5 [contain:layout_style]">
-                {displayedProducts.map((product) => {
-                  const defaultPkg =
-                    product.packages.find(
-                      (pk) => pk.id === product.defaultPackageId
-                    ) || product.packages[0];
-                  const isOos = defaultPkg.stock === 0;
-                  return (
-                    <V4ListRow
-                      key={product.id}
-                      product={product}
-                      lang={lang}
-                      formattedPrice={formatPrice(defaultPkg.priceUsd)}
-                      outOfStock={isOos}
-                      onSelect={() =>
-                        setModalState({ product, outOfStock: isOos })
-                      }
-                    />
-                  );
-                })}
-              </div>
+                    {displayedProducts.map((product) => {
+                      const defaultPkg =
+                        product.packages.find(
+                          (pk) => pk.id === product.defaultPackageId
+                        ) || product.packages[0];
+                      const isOos = defaultPkg.stock === 0;
+                      return (
+                        <V4ListRow
+                          key={product.id}
+                          product={product}
+                          lang={lang}
+                          priceUsd={defaultPkg.priceUsd}
+                          outOfStock={isOos}
+                          onSelect={() =>
+                            setModalState({ product, outOfStock: isOos })
+                          }
+                        />
+                      );
+                    })}
+                  </motion.div>
+                )}
+              </>
             )}
-          </>
-        )}
 
-        {activeTab === "wallet" && <WalletView variant="v4" />}
-        {activeTab === "orders" && <OrdersView variant="v4" />}
-        {activeTab === "top_buyers" && <TopBuyersView variant="v4" />}
-        {activeTab === "api" && <V1ApiView />}
+            {activeTab === "wallet" && <WalletView variant="v4" />}
+            {activeTab === "orders" && <OrdersView variant="v4" />}
+            {activeTab === "top_buyers" && <TopBuyersView variant="v4" />}
+            {activeTab === "api" && <V1ApiView variant="v4" />}
+          </motion.div>
+        </AnimatePresence>
       </main>
 
-      {/* Lightweight 60fps Edge-to-Edge Obsidian Mobile Dock */}
+      {/* Edge-to-Edge Obsidian Mobile Dock with layoutId Gliding Indicator */}
       <nav className="fixed bottom-0 inset-x-0 z-30 md:hidden border-t border-white/[0.09] bg-[#070709]/96">
         <div className="grid grid-cols-5 h-16">
           {navTabs.map((tab) => {
@@ -788,7 +915,15 @@ export default function V4ObsidianPage() {
                 }`}
               >
                 {active && (
-                  <span className="absolute top-0 inset-x-3 h-0.5 bg-white rounded-b" />
+                  <motion.span
+                    layoutId="v4-mobile-nav-indicator"
+                    transition={{
+                      type: "spring",
+                      stiffness: 460,
+                      damping: 34,
+                    }}
+                    className="absolute top-0 inset-x-3 h-0.5 bg-white rounded-b"
+                  />
                 )}
                 <Icon className="w-4 h-4" />
                 <span className="truncate max-w-full">{tab.label}</span>

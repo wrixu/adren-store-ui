@@ -52,3 +52,64 @@ html[lang="en"] body {
   -ms-overflow-style: none;
   scrollbar-width: none;
 }
+
+@keyframes adrenAuraBreath {
+  0%, 100% {
+    opacity: 0.72;
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06) translate3d(0, 4px, 0);
+  }
+}
+
+@keyframes borderBeamSpin {
+  0% {
+    transform: translate(-50%, -50%) rotate(0deg);
+  }
+  100% {
+    transform: translate(-50%, -50%) rotate(360deg);
+  }
+}
+
+@keyframes metallicSheen {
+  0%, 55% {
+    transform: translateX(-140%) skewX(-18deg);
+    opacity: 0;
+  }
+  65% {
+    opacity: 1;
+  }
+  88% {
+    transform: translateX(240%) skewX(-18deg);
+    opacity: 0.9;
+  }
+  100% {
+    transform: translateX(240%) skewX(-18deg);
+    opacity: 0;
+  }
+}
+
+.adren-aura-breath {
+  animation: adrenAuraBreath 8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.adren-border-beam {
+  animation: borderBeamSpin 6s linear infinite;
+  will-change: transform;
+}
+
+.adren-metallic-sheen {
+  animation: metallicSheen 6.5s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .adren-aura-breath,
+  .adren-border-beam,
+  .adren-metallic-sheen {
+    animation: none !important;
+  }
+}

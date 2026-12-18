@@ -1,9 +1,11 @@
 "use client";
 
 import React from "react";
+import { motion } from "framer-motion";
 import { Plus, X, Zap } from "lucide-react";
 import { Lang, Product } from "@/types/store";
 import { BRAND_SVG_PATHS } from "./brandPaths";
+import { AnimatedPrice } from "./AnimatedNumber";
 
 export interface V4VisualConfig {
   spotlightHex: string;
@@ -203,10 +205,15 @@ export function getVisualConfig(productId: string): V4VisualConfig {
   );
 }
 
-/**
- * Renders authentic official brand vector marks (extracted from simple-icons)
- * or crisp editorial wordmark crests in pure crisp white / monochrome.
- */
+export const V4_CARD_ITEM_VARIANTS = {
+  hidden: { opacity: 0, y: 10 },
+  show: {
+    opacity: 1,
+    y: 0,
+    transition: { duration: 0.18, ease: "easeOut" as const },
+  },
+};
+
 export function V4BrandEmblem({
   productId,
   size = 28,
@@ -248,7 +255,6 @@ export function V4BrandEmblem({
     );
   }
 
-  // Sharp typographic / geometric crests for regional & brand passes without official SI entries
   if (productId === "freefire-diamonds") {
     return (
       <span
@@ -283,7 +289,6 @@ export function V4BrandEmblem({
     );
   }
 
-  // ADREN signature geometric A
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" fill="none">
       <path d="M16 4L27 27H21.2L16 15.6L10.8 27H5L16 4Z" fill="#FFFFFF" />
@@ -302,8 +307,7 @@ interface ObsidianSpotlightProps {
 }
 
 /**
- * Pure Obsidian Black spotlight stage with authentic crisp white brand vectors.
- * Engineered with zero backdrop-blur for silky-smooth 60fps mobile scrolling.
+ * Pure Obsidian Black spotlight stage with hover/focus brand top-glow intensification.
  */
 export function V4ObsidianStage({
   product,
@@ -336,16 +340,25 @@ export function V4ObsidianStage({
         }}
       />
 
-      {/* Sculpted radial brand spotlight from top-center */}
+      {/* Base radial brand spotlight */}
       <div
         className="absolute inset-0 pointer-events-none"
         style={{
-          background: `radial-gradient(ellipse 85% 75% at 50% 0%, ${glowColor}3D 0%, ${glowColor}12 52%, transparent 82%)`,
+          background: `radial-gradient(ellipse 85% 75% at 50% 0%, ${glowColor}38 0%, ${glowColor}10 52%, transparent 82%)`,
         }}
       />
 
+      {/* Hover/focus radial brand intensification */}
+      {!showcaseMode && !outOfStock && (
+        <div
+          className="absolute inset-0 pointer-events-none opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-200"
+          style={{
+            background: `radial-gradient(ellipse 95% 85% at 50% 0%, ${glowColor}55 0%, ${glowColor}1A 55%, transparent 85%)`,
+          }}
+        />
+      )}
+
       <div className={`relative z-10 ${showcaseMode ? "p-5" : "p-3 sm:p-3.5"}`}>
-        {/* Top Micro-Status Row */}
         {!showcaseMode && (
           <div className="flex items-center justify-between gap-1.5 mb-3">
             <span
@@ -386,14 +399,13 @@ export function V4ObsidianStage({
           </div>
         )}
 
-        {/* Centerpiece Dark Specular Brand Vessel + Bold Typography */}
         <div className="flex flex-col items-center text-center py-1.5 gap-2.5">
           <div
             className={`${
               showcaseMode
                 ? "w-16 h-16 rounded-2xl"
                 : "w-13 h-13 sm:w-14 sm:h-14 rounded-2xl"
-            } flex items-center justify-center border border-white/15 bg-white/[0.06] shadow-[inset_0_1px_0_rgba(255,255,255,0.18)] ${
+            } flex items-center justify-center border border-white/15 bg-white/[0.06] transition-transform duration-200 group-hover:scale-105 ${
               outOfStock ? "opacity-45 grayscale" : ""
             }`}
             style={{
@@ -437,26 +449,30 @@ export function V4ObsidianStage({
 }
 
 /**
- * Pure Obsidian Editorial Product Card (Zero blur, 60fps CSS transitions).
+ * Tactile Obsidian Product Card with Framer Motion press physics & rolling price counter.
  */
 export function V4CollectibleCard({
   product,
   lang,
-  formattedPrice,
-  priceParts,
+  priceUsd,
+  currency,
   outOfStock = false,
   onSelect,
 }: {
   product: Product;
   lang: Lang;
-  formattedPrice: string;
-  priceParts?: { value: string; unit: string };
+  priceUsd: number;
+  currency: "USD" | "SYP";
   outOfStock?: boolean;
   onSelect: () => void;
 }) {
-  const isSyp = priceParts && priceParts.unit !== "$";
+  const isSyp = currency === "SYP";
+
   return (
-    <div
+    <motion.div
+      variants={V4_CARD_ITEM_VARIANTS}
+      whileTap={{ scale: 0.96 }}
+      transition={{ duration: 0.14 }}
       onClick={onSelect}
       role="button"
       tabIndex={0}
@@ -466,7 +482,7 @@ export function V4CollectibleCard({
           onSelect();
         }
       }}
-      className="group rounded-2xl border border-white/[0.08] bg-[#0B0B0F] overflow-hidden cursor-pointer transition-all duration-150 ease-out active:scale-[0.98] md:hover:-translate-y-0.5 md:hover:border-white/25 flex flex-col justify-between will-change-transform"
+      className="group rounded-2xl border border-white/[0.08] bg-[#0B0B0F] overflow-hidden cursor-pointer transition-colors duration-150 md:hover:-translate-y-0.5 md:hover:border-white/25 focus-visible:outline-none focus-visible:border-emerald-400/60 flex flex-col justify-between will-change-transform"
     >
       <V4ObsidianStage
         product={product}
@@ -481,37 +497,37 @@ export function V4CollectibleCard({
         </h3>
 
         <div className="flex items-center justify-between gap-1.5 pt-0.5">
-          {isSyp && priceParts ? (
+          {isSyp ? (
             <div className="min-w-0 leading-tight">
-              <span
-                className={`font-display text-[13px] sm:text-sm font-bold tabular-nums block ${
+              <AnimatedPrice
+                usd={priceUsd}
+                mode="value-only"
+                className={`font-display text-[13px] sm:text-sm font-bold block ${
                   outOfStock ? "text-zinc-500" : "text-white"
                 }`}
-              >
-                {priceParts.value}
-              </span>
+              />
               <span className="text-[9px] font-medium text-zinc-400">
-                {priceParts.unit}
+                {lang === "ar" ? "ل.س" : "SYP"}
               </span>
             </div>
           ) : (
-            <span
-              className={`font-display text-sm sm:text-base font-bold tabular-nums whitespace-nowrap ${
+            <AnimatedPrice
+              usd={priceUsd}
+              className={`font-display text-sm sm:text-base font-bold whitespace-nowrap ${
                 outOfStock ? "text-zinc-500" : "text-white"
               }`}
-            >
-              {formattedPrice}
-            </span>
+            />
           )}
 
-          <button
+          <motion.button
             type="button"
+            whileTap={{ scale: 0.9 }}
             aria-label={lang === "ar" ? "شراء" : "Buy"}
             onClick={(e) => {
               e.stopPropagation();
               onSelect();
             }}
-            className={`h-8 px-2.5 sm:px-3 rounded-full inline-flex items-center justify-center gap-1 text-[11px] font-semibold shrink-0 transition-transform duration-150 active:scale-95 ${
+            className={`h-8 px-2.5 sm:px-3 rounded-full inline-flex items-center justify-center gap-1 text-[11px] font-semibold shrink-0 transition-colors duration-150 ${
               outOfStock
                 ? "bg-white/[0.05] text-zinc-500 border border-white/[0.08]"
                 : "bg-white text-[#050507] hover:bg-emerald-400"
@@ -527,23 +543,23 @@ export function V4CollectibleCard({
                 </span>
               </>
             )}
-          </button>
+          </motion.button>
         </div>
       </div>
-    </div>
+    </motion.div>
   );
 }
 
 export function V4ListRow({
   product,
   lang,
-  formattedPrice,
+  priceUsd,
   outOfStock = false,
   onSelect,
 }: {
   product: Product;
   lang: Lang;
-  formattedPrice: string;
+  priceUsd: number;
   outOfStock?: boolean;
   onSelect: () => void;
 }) {
@@ -553,7 +569,9 @@ export function V4ListRow({
     product.packages[0];
 
   return (
-    <div
+    <motion.div
+      variants={V4_CARD_ITEM_VARIANTS}
+      whileTap={{ scale: 0.985 }}
       onClick={onSelect}
       role="button"
       tabIndex={0}
@@ -563,7 +581,7 @@ export function V4ListRow({
           onSelect();
         }
       }}
-      className="rounded-2xl border border-white/[0.08] bg-[#0B0B0F] hover:border-white/25 p-3 sm:p-3.5 flex items-center justify-between gap-3 cursor-pointer transition-transform duration-150 active:scale-[0.99]"
+      className="rounded-2xl border border-white/[0.08] bg-[#0B0B0F] hover:border-white/25 p-3 sm:p-3.5 flex items-center justify-between gap-3 cursor-pointer transition-colors"
     >
       <div className="flex items-center gap-3 min-w-0">
         <div
@@ -614,21 +632,21 @@ export function V4ListRow({
       </div>
 
       <div className="flex items-center gap-3 shrink-0">
-        <span
-          className={`font-display text-sm font-bold tabular-nums ${
+        <AnimatedPrice
+          usd={priceUsd}
+          className={`font-display text-sm font-bold ${
             outOfStock ? "text-zinc-500" : "text-white"
           }`}
-        >
-          {formattedPrice}
-        </span>
-        <button
+        />
+        <motion.button
           type="button"
+          whileTap={{ scale: 0.9 }}
           aria-label={lang === "ar" ? "شراء" : "Buy"}
           onClick={(e) => {
             e.stopPropagation();
             onSelect();
           }}
-          className={`h-8 px-3 rounded-full inline-flex items-center justify-center gap-1 text-[11px] font-semibold transition-transform active:scale-95 ${
+          className={`h-8 px-3 rounded-full inline-flex items-center justify-center gap-1 text-[11px] font-semibold transition-colors ${
             outOfStock
               ? "bg-white/[0.05] text-zinc-500 border border-white/[0.08]"
               : "bg-white text-[#050507] hover:bg-emerald-400"
@@ -639,8 +657,8 @@ export function V4ListRow({
           ) : (
             <Plus className="w-3.5 h-3.5 stroke-[2.5]" />
           )}
-        </button>
+        </motion.button>
       </div>
-    </div>
+    </motion.div>
   );
 }

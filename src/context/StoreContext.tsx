@@ -1,6 +1,14 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
+import React, {
+  createContext,
+  useContext,
+  useEffect,
+  useState,
+  useCallback,
+  useRef,
+} from "react";
+import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 import {
   CategoryId,
   Currency,
@@ -56,6 +64,7 @@ interface StoreContextValue {
   placeOrder: (input: PlaceOrderInput) => OrderRecord;
   topUpWallet: (amountUsd: number, method: PaymentMethodId) => WalletTransaction;
   filteredProducts: Product[];
+  showToast: (message: string) => void;
 }
 
 const StoreContext = createContext<StoreContextValue | null>(null);
@@ -73,6 +82,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
   const [transactions, setTransactions] = useState<WalletTransaction[]>(INITIAL_TRANSACTIONS);
   const [selectedCategory, setSelectedCategory] = useState<CategoryId>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [toast, setToast] = useState<{ id: number; message: string } | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showToast = useCallback((message: string) => {
+    const id = Date.now();
+    setToast({ id, message });
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => {
+      setToast((prev) => (prev?.id === id ? null : prev));
+    }, 2600);
+  }, []);
 
   useEffect(() => {
     document.documentElement.dir = lang === "ar" ? "rtl" : "ltr";
@@ -249,9 +269,53 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         placeOrder,
         topUpWallet,
         filteredProducts,
+        showToast,
       }}
     >
-      {children}
+      <MotionConfig reducedMotion="user">
+        {children}
+
+        {/* Floating Dark Obsidian Toast with Animated Checkmark */}
+        <AnimatePresence>
+          {toast && (
+            <motion.div
+              key={toast.id}
+              initial={{ opacity: 0, y: -16, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -12, scale: 0.96 }}
+              transition={{ duration: 0.2, ease: "easeOut" }}
+              dir={lang === "ar" ? "rtl" : "ltr"}
+              className="fixed top-16 sm:top-20 inset-x-4 sm:inset-x-auto sm:start-1/2 sm:-translate-x-1/2 z-[70] flex justify-center pointer-events-none"
+            >
+              <div className="inline-flex items-center gap-2.5 rounded-full border border-emerald-500/35 bg-[#0B0B0F]/96 px-4 py-2 text-xs sm:text-sm font-medium text-white shadow-[0_14px_40px_rgba(0,0,0,0.65)] pointer-events-auto">
+                <span className="w-5 h-5 rounded-full bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center shrink-0">
+                  <svg
+                    width="12"
+                    height="12"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    className="text-emerald-400"
+                  >
+                    <motion.path
+                      d="M3.5 8.5L6.5 11.5L12.5 5"
+                      stroke="currentColor"
+                      strokeWidth="2.2"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      initial={{ pathLength: 0 }}
+                      animate={{ pathLength: 1 }}
+                      transition={{ duration: 0.26, delay: 0.05 }}
+                    />
+                  </svg>
+                </span>
+                <span className="truncate max-w-[260px] sm:max-w-sm">
+                  {toast.message}
+                </span>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </MotionConfig>
     </StoreContext.Provider>
   );
 }

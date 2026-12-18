@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Image from "next/image";
+import { motion } from "framer-motion";
 import { Check, CheckCircle2, Clock, Copy, KeyRound } from "lucide-react";
 import { ThemeVersion } from "@/types/store";
 import { PAYMENT_METHODS } from "@/data/mockData";
@@ -9,7 +10,7 @@ import { UI_COPY } from "@/data/translations";
 import { useStore } from "@/context/StoreContext";
 
 export function OrdersView({ variant }: { variant: ThemeVersion }) {
-  const { lang, orders, formatPrice } = useStore();
+  const { lang, orders, formatPrice, showToast } = useStore();
   const copy = UI_COPY[lang];
 
   const [filter, setFilter] = useState<"all" | "completed" | "pending">("all");
@@ -28,6 +29,9 @@ export function OrdersView({ variant }: { variant: ThemeVersion }) {
       // mock clipboard
     }
     setCopiedOrderId(id);
+    showToast(
+      lang === "ar" ? "تم نسخ الكود الرقمي" : "Digital voucher code copied"
+    );
     setTimeout(() => setCopiedOrderId(null), 1600);
   };
 
@@ -49,14 +53,19 @@ export function OrdersView({ variant }: { variant: ThemeVersion }) {
       ? "bg-[#09090B] border-white/[0.08]"
       : "bg-[#0B0B0E] border-[#272732]";
 
-  const activeFilterClass =
-    variant === "v4"
-      ? "bg-white text-[#050507] font-semibold"
+  const pillBgClass =
+    variant === "v4" || variant === "v2"
+      ? "bg-white"
       : variant === "v1"
-      ? "bg-emerald-500 text-[#052E1C] font-semibold"
-      : variant === "v2"
-      ? "bg-white text-[#09090B] font-semibold"
-      : "bg-rose-600 text-white font-semibold";
+      ? "bg-emerald-500"
+      : "bg-rose-600";
+
+  const activeTextClass =
+    variant === "v4" || variant === "v2"
+      ? "text-[#050507] font-semibold"
+      : variant === "v1"
+      ? "text-[#052E1C] font-semibold"
+      : "text-white font-semibold";
 
   return (
     <div className="space-y-4">
@@ -70,27 +79,36 @@ export function OrdersView({ variant }: { variant: ThemeVersion }) {
           </p>
         </div>
 
-        <div className={`inline-flex rounded-xl border p-1 gap-1 ${cardClass}`}>
+        {/* Shared-element layoutId Spring Filter Tabs */}
+        <div className={`inline-flex rounded-xl border p-1 gap-1 relative ${cardClass}`}>
           {(
             [
               { id: "all", label: copy.allOrders },
               { id: "completed", label: copy.completedOrders },
               { id: "pending", label: copy.pendingOrders },
             ] as const
-          ).map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setFilter(tab.id)}
-              className={`rounded-lg px-3 py-1.5 text-xs transition-colors ${
-                filter === tab.id
-                  ? activeFilterClass
-                  : "text-zinc-400 hover:text-white"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
+          ).map((tab) => {
+            const isActive = filter === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setFilter(tab.id)}
+                className={`relative rounded-lg px-3 py-1.5 text-xs transition-colors z-10 ${
+                  isActive ? activeTextClass : "text-zinc-400 hover:text-white"
+                }`}
+              >
+                {isActive && (
+                  <motion.span
+                    layoutId={`orders-filter-${variant}`}
+                    transition={{ type: "spring", stiffness: 460, damping: 34 }}
+                    className={`absolute inset-0 rounded-lg -z-10 ${pillBgClass}`}
+                  />
+                )}
+                {tab.label}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -114,7 +132,10 @@ export function OrdersView({ variant }: { variant: ThemeVersion }) {
                   />
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-mono text-[11px] text-zinc-400">
+                      <span
+                        dir="ltr"
+                        className="font-mono text-[11px] text-zinc-400 inline-block"
+                      >
                         #{order.id}
                       </span>
                       <span
@@ -136,8 +157,13 @@ export function OrdersView({ variant }: { variant: ThemeVersion }) {
                       {lang === "ar" ? order.productNameAr : order.productNameEn}
                     </h4>
                     <p className="text-xs text-zinc-400">
-                      {lang === "ar" ? order.packageLabelAr : order.packageLabelEn} ·{" "}
-                      {lang === "ar" ? method?.nameAr : method?.nameEn}
+                      <span className="[unicode-bidi:isolate]">
+                        {lang === "ar" ? order.packageLabelAr : order.packageLabelEn}
+                      </span>{" "}
+                      ·{" "}
+                      <span className="[unicode-bidi:isolate]">
+                        {lang === "ar" ? method?.nameAr : method?.nameEn}
+                      </span>
                     </p>
                   </div>
                 </div>
@@ -158,12 +184,20 @@ export function OrdersView({ variant }: { variant: ThemeVersion }) {
                 >
                   {order.targetValue ? (
                     <div className="text-xs text-zinc-300 flex items-center gap-2">
-                      <span className="text-zinc-400">ID / Target:</span>
-                      <span dir="ltr" className="font-mono font-medium inline-block [unicode-bidi:isolate]">
+                      <span dir="ltr" className="text-zinc-400">
+                        ID / Target:
+                      </span>
+                      <span
+                        dir="ltr"
+                        className="font-mono font-medium inline-block [unicode-bidi:isolate]"
+                      >
                         {order.targetValue}
                       </span>
                       {order.verifiedPlayerName && (
-                        <span dir="ltr" className="text-[11px] text-emerald-400 inline-block">
+                        <span
+                          dir="ltr"
+                          className="text-[11px] text-emerald-400 inline-block"
+                        >
                           ({order.verifiedPlayerName})
                         </span>
                       )}
@@ -171,15 +205,19 @@ export function OrdersView({ variant }: { variant: ThemeVersion }) {
                   ) : (
                     <div className="flex items-center gap-2 text-xs">
                       <KeyRound className="w-3.5 h-3.5 text-emerald-400" />
-                      <code className="font-mono font-semibold text-emerald-300 tracking-wide">
+                      <code
+                        dir="ltr"
+                        className="font-mono font-semibold text-emerald-300 tracking-wide"
+                      >
                         {order.voucherCode}
                       </code>
                     </div>
                   )}
 
                   {order.voucherCode && (
-                    <button
+                    <motion.button
                       type="button"
+                      whileTap={{ scale: 0.94 }}
                       onClick={() => handleCopy(order.id, order.voucherCode!)}
                       className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] hover:bg-white/[0.09] px-2.5 py-1 text-[11px] font-medium transition-colors"
                     >
@@ -194,7 +232,7 @@ export function OrdersView({ variant }: { variant: ThemeVersion }) {
                           <span>{copy.copyCode}</span>
                         </>
                       )}
-                    </button>
+                    </motion.button>
                   )}
                 </div>
               )}

@@ -50,10 +50,10 @@ export function VersionSwitcher() {
   }
 
   return (
-      <div
-        className="fixed bottom-[70px] end-2.5 md:bottom-5 md:end-5 z-40 flex flex-col items-end gap-2"
-        dir={lang === "ar" ? "rtl" : "ltr"}
-      >
+    <div
+      className="fixed bottom-[74px] start-3 md:bottom-5 md:start-auto md:end-5 z-40 flex flex-col items-start md:items-end gap-2"
+      dir={lang === "ar" ? "rtl" : "ltr"}
+    >
       {expanded && (
         <div className="w-56 rounded-2xl border border-white/10 bg-[#0E1015]/95 backdrop-blur-xl p-1.5 shadow-2xl">
           <div className="flex items-center justify-between px-2.5 py-1.5 border-b border-white/[0.06] mb-1">

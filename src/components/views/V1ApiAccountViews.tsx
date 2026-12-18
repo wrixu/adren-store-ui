@@ -12,12 +12,13 @@ import {
   User,
   Webhook,
 } from "lucide-react";
+import { ThemeVersion } from "@/types/store";
 import { useStore } from "@/context/StoreContext";
 import { UI_COPY } from "@/data/translations";
 import { TopBuyersView } from "./TopBuyersView";
 
-export function V1ApiView() {
-  const { lang } = useStore();
+export function V1ApiView({ variant = "v1" }: { variant?: ThemeVersion }) {
+  const { lang, showToast } = useStore();
   const [copiedKey, setCopiedKey] = useState(false);
   const mockKey = "adr_live_89f4c2a1e7d904b128c6a3f0";
 
@@ -28,21 +29,38 @@ export function V1ApiView() {
       // mock
     }
     setCopiedKey(true);
+    showToast(lang === "ar" ? "تم نسخ مفتاح API" : "Production API key copied");
     setTimeout(() => setCopiedKey(false), 1600);
   };
 
+  const cardClass =
+    variant === "v4"
+      ? "border-white/[0.09] bg-[#0B0B0F]"
+      : "border-[#1F2937] bg-[#121821]";
+  const innerClass =
+    variant === "v4"
+      ? "border-white/[0.08] bg-[#050507]"
+      : "border-[#1F2937] bg-[#0A0E14]";
+
   return (
     <div className="space-y-5">
-      <div className="rounded-2xl border border-[#1F2937] bg-[#121821] p-5 space-y-4">
+      <div className={`rounded-2xl border p-5 space-y-4 ${cardClass}`}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="text-base sm:text-lg font-bold text-slate-50">
               {lang === "ar" ? "واجهة برمجة الموزّعين (API)" : "Reseller Fulfillment API"}
             </h2>
             <p className="text-xs text-slate-400 mt-0.5">
-              {lang === "ar"
-                ? "ربط مباشر للمتاجر وبوتات تيليجرام مع استجابة تحت 350ms"
-                : "Direct REST fulfillment for partner stores & Telegram bots (<350ms)"}
+              {lang === "ar" ? (
+                <>
+                  ربط مباشر للمتاجر وبوتات تيليجرام مع استجابة تحت{" "}
+                  <span dir="ltr" className="inline-block font-mono">
+                    350ms
+                  </span>
+                </>
+              ) : (
+                "Direct REST fulfillment for partner stores & Telegram bots (<350ms)"
+              )}
             </p>
           </div>
           <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-xs font-medium text-emerald-400">
@@ -51,22 +69,24 @@ export function V1ApiView() {
           </span>
         </div>
 
-        <div className="rounded-xl border border-[#1F2937] bg-[#0A0E14] p-4 space-y-2">
+        <div className={`rounded-xl border p-4 space-y-2 ${innerClass}`}>
           <div className="flex items-center justify-between text-xs text-slate-400">
             <span className="inline-flex items-center gap-1.5">
               <Key className="w-3.5 h-3.5 text-emerald-400" />
               {lang === "ar" ? "مفتاح الإنتاج" : "Production Secret Key"}
             </span>
-            <span className="font-mono text-[11px] text-emerald-400">v1.4</span>
+            <span dir="ltr" className="font-mono text-[11px] text-emerald-400">
+              v1.4
+            </span>
           </div>
           <div className="flex items-center justify-between gap-2">
-            <code className="font-mono text-xs sm:text-sm text-slate-100 truncate">
+            <code dir="ltr" className="font-mono text-xs sm:text-sm text-slate-100 truncate">
               {mockKey}
             </code>
             <button
               type="button"
               onClick={handleCopy}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#1F2937] bg-[#121821] px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-emerald-500/40 transition-colors shrink-0"
+              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium text-slate-200 hover:border-emerald-500/40 transition-colors shrink-0 ${cardClass}`}
             >
               {copiedKey ? (
                 <>
@@ -84,29 +104,29 @@ export function V1ApiView() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="rounded-xl border border-[#1F2937] bg-[#0A0E14] p-3.5 flex items-center gap-3">
+          <div className={`rounded-xl border p-3.5 flex items-center gap-3 ${innerClass}`}>
             <Server className="w-4 h-4 text-emerald-400 shrink-0" />
             <div>
               <p className="text-xs font-semibold">
                 {lang === "ar" ? "حد الطلبات" : "Rate Limit"}
               </p>
-              <p className="text-[11px] text-slate-400 tabular-nums">
-                120 req / min · 99.98% SLA
+              <p dir="ltr" className="text-[11px] text-slate-400 tabular-nums inline-block">
+                120 req/min · 99.98% SLA
               </p>
             </div>
           </div>
-          <div className="rounded-xl border border-[#1F2937] bg-[#0A0E14] p-3.5 flex items-center gap-3">
+          <div className={`rounded-xl border p-3.5 flex items-center gap-3 ${innerClass}`}>
             <Webhook className="w-4 h-4 text-emerald-400 shrink-0" />
-            <div>
+            <div className="min-w-0">
               <p className="text-xs font-semibold">Webhook Callback</p>
-              <p className="text-[11px] text-slate-400 font-mono truncate">
+              <p dir="ltr" className="text-[11px] text-slate-400 font-mono truncate">
                 https://api.adren.store/hooks/v1
               </p>
             </div>
           </div>
         </div>
 
-        <div className="rounded-xl border border-[#1F2937] bg-[#0A0E14] p-4 space-y-2" dir="ltr">
+        <div className={`rounded-xl border p-4 space-y-2 ${innerClass}`} dir="ltr">
           <div className="flex items-center gap-2 text-[11px] text-slate-400 font-mono">
             <Terminal className="w-3.5 h-3.5 text-emerald-400" />
             <span>POST https://api.adren.store/v1/orders</span>

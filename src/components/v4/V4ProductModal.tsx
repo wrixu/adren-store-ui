@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { motion } from "framer-motion";
 import {
   Box,
   Check,
@@ -20,6 +21,7 @@ import { PAYMENT_METHODS } from "@/data/mockData";
 import { UI_COPY } from "@/data/translations";
 import { useStore } from "@/context/StoreContext";
 import { V4ObsidianStage } from "./V4BrandArtwork";
+import { AnimatedPrice } from "./AnimatedNumber";
 
 interface V4ProductModalProps {
   product: Product | null;
@@ -68,6 +70,7 @@ function V4ProductModalInner({
     walletBalanceUsd,
     verifyPlayerId,
     placeOrder,
+    showToast,
   } = useStore();
   const copy = UI_COPY[lang];
   const isAr = lang === "ar";
@@ -131,6 +134,11 @@ function V4ProductModalInner({
       const profile = await verifyPlayerId(targetInput);
       setVerifiedName(profile.name);
       setVerifiedMeta(`${profile.level} · ${profile.server}`);
+      showToast(
+        isAr
+          ? `تم التحقق من اللاعب: ${profile.name}`
+          : `Verified player: ${profile.name}`
+      );
     } catch {
       setVerifyError(copy.orderIdError);
       setVerifiedName(null);
@@ -161,6 +169,11 @@ function V4ProductModalInner({
       verifiedPlayerName: verifiedName || undefined,
     });
     setPlacedOrder(order);
+    showToast(
+      isAr
+        ? `تم تأكيد الطلب #${order.id}`
+        : `Order #${order.id} confirmed`
+    );
   };
 
   const handleShare = async () => {
@@ -170,6 +183,7 @@ function V4ProductModalInner({
       // ignore
     }
     setSharedCopied(true);
+    showToast(isAr ? "تم نسخ رابط المنتج" : "Product link copied");
     setTimeout(() => setSharedCopied(false), 1600);
   };
 
@@ -180,6 +194,7 @@ function V4ProductModalInner({
       // ignore
     }
     setCopiedCode(true);
+    showToast(isAr ? "تم نسخ الكود الرقمي" : "Digital voucher code copied");
     setTimeout(() => setCopiedCode(false), 1600);
   };
 
@@ -188,18 +203,28 @@ function V4ProductModalInner({
       className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4"
       dir={isAr ? "rtl" : "ltr"}
     >
-      <div onClick={onClose} className="fixed inset-0 bg-black/80" />
+      <motion.div
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.16 }}
+        onClick={onClose}
+        className="fixed inset-0 bg-black/80"
+      />
 
-      <div
+      <motion.div
         role="dialog"
         aria-modal="true"
+        initial={{ opacity: 0, y: 24, scale: 0.98 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={{ opacity: 0, y: 18 }}
+        transition={{ duration: 0.2, ease: "easeOut" }}
         className="relative z-10 w-full sm:max-w-lg rounded-t-3xl sm:rounded-3xl border border-white/12 bg-[#0B0B0F] text-white max-h-[92dvh] overflow-y-auto shadow-2xl"
       >
         <div className="flex justify-center pt-2.5 sm:hidden">
           <div className="h-1 w-10 rounded-full bg-white/20" />
         </div>
 
-        {/* Header */}
         <div className="flex items-center justify-between gap-3 px-5 pt-4 pb-3 border-b border-white/[0.07]">
           <h3 className="text-sm sm:text-base font-bold truncate">
             {isAr ? product.nameAr : product.nameEn}
@@ -227,7 +252,10 @@ function V4ProductModalInner({
               <div className="space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
                   <h4 className="font-bold text-sm">{copy.orderPlacedTitle}</h4>
-                  <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-black/35 text-zinc-200">
+                  <span
+                    dir="ltr"
+                    className="font-mono text-[11px] px-2 py-0.5 rounded bg-black/35 text-zinc-200 inline-block"
+                  >
                     #{placedOrder.id}
                   </span>
                 </div>
@@ -249,8 +277,9 @@ function V4ProductModalInner({
                   >
                     {placedOrder.voucherCode}
                   </code>
-                  <button
+                  <motion.button
                     type="button"
+                    whileTap={{ scale: 0.94 }}
                     onClick={() => handleCopyCode(placedOrder.voucherCode!)}
                     className="inline-flex items-center gap-1.5 rounded-xl border border-white/12 bg-white/[0.06] px-3 py-1.5 text-xs font-medium hover:bg-white/12 transition-colors"
                   >
@@ -265,14 +294,15 @@ function V4ProductModalInner({
                         <span>{copy.copyCode}</span>
                       </>
                     )}
-                  </button>
+                  </motion.button>
                 </div>
               </div>
             )}
 
             <div className="grid grid-cols-2 gap-2.5">
-              <button
+              <motion.button
                 type="button"
+                whileTap={{ scale: 0.96 }}
                 onClick={() => {
                   onClose();
                   onGoToOrders();
@@ -280,19 +310,19 @@ function V4ProductModalInner({
                 className="rounded-xl bg-white hover:bg-zinc-200 py-3 px-4 text-xs sm:text-sm font-bold text-[#050507] transition-colors"
               >
                 {copy.viewOrders}
-              </button>
-              <button
+              </motion.button>
+              <motion.button
                 type="button"
+                whileTap={{ scale: 0.96 }}
                 onClick={onClose}
                 className="rounded-xl border border-white/12 bg-white/[0.05] hover:bg-white/10 py-3 px-4 text-xs sm:text-sm font-semibold transition-colors"
               >
                 {copy.close}
-              </button>
+              </motion.button>
             </div>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="p-5 space-y-4">
-            {/* Live-Updating Obsidian Spotlight Stage */}
             <V4ObsidianStage
               product={product}
               lang={lang}
@@ -302,7 +332,6 @@ function V4ProductModalInner({
               showcaseMode
             />
 
-            {/* Status Pills */}
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-white/12 bg-white/[0.05] px-2.5 py-1 text-[11px] font-semibold text-zinc-200">
@@ -386,8 +415,9 @@ function V4ProductModalInner({
                         placeholder={copy.playerIdPlaceholder}
                         className="flex-1 rounded-xl border border-white/12 bg-[#050507] px-3.5 py-2.5 text-sm font-mono text-white outline-none focus:border-white/40 transition-colors"
                       />
-                      <button
+                      <motion.button
                         type="button"
+                        whileTap={{ scale: 0.95 }}
                         onClick={handleVerify}
                         disabled={verifying}
                         className="rounded-xl border border-white/12 bg-white/[0.07] hover:bg-white/14 px-4 py-2.5 text-xs font-semibold inline-flex items-center gap-1.5 shrink-0 transition-colors"
@@ -398,7 +428,7 @@ function V4ProductModalInner({
                           <UserCheck className="w-3.5 h-3.5 text-emerald-400" />
                         )}
                         <span>{verifying ? copy.verifying : copy.verify}</span>
-                      </button>
+                      </motion.button>
                     </div>
                     {verifyError && (
                       <p className="text-[11px] text-rose-400">{verifyError}</p>
@@ -409,7 +439,7 @@ function V4ProductModalInner({
                           <ShieldCheck className="w-4 h-4 text-emerald-400" />
                           <span>{verifiedName}</span>
                         </span>
-                        <span className="font-mono text-[11px] text-emerald-400">
+                        <span dir="ltr" className="font-mono text-[11px] text-emerald-400">
                           {verifiedMeta}
                         </span>
                       </div>
@@ -459,9 +489,10 @@ function V4ProductModalInner({
                     {product.packages.map((pkg) => {
                       const active = pkg.id === selectedPkg.id;
                       return (
-                        <button
+                        <motion.button
                           key={pkg.id}
                           type="button"
+                          whileTap={{ scale: 0.96 }}
                           onClick={() => setSelectedPkgId(pkg.id)}
                           className={`rounded-xl border p-2.5 text-start transition-colors ${
                             active
@@ -482,7 +513,7 @@ function V4ProductModalInner({
                           <span className="block text-xs font-bold tabular-nums text-zinc-200 mt-0.5">
                             {formatPrice(pkg.priceUsd)}
                           </span>
-                        </button>
+                        </motion.button>
                       );
                     })}
                   </div>
@@ -497,9 +528,10 @@ function V4ProductModalInner({
                       const active = paymentMethod === method.id;
                       const isWallet = method.id === "wallet";
                       return (
-                        <button
+                        <motion.button
                           key={method.id}
                           type="button"
+                          whileTap={{ scale: 0.98 }}
                           onClick={() => setPaymentMethod(method.id)}
                           className={`w-full rounded-xl border px-3 py-2 flex items-center justify-between text-start text-xs transition-colors ${
                             active
@@ -531,7 +563,7 @@ function V4ProductModalInner({
                               ? `+${method.feePercent}%`
                               : ""}
                           </span>
-                        </button>
+                        </motion.button>
                       );
                     })}
                   </div>
@@ -556,8 +588,9 @@ function V4ProductModalInner({
                 </button>
               ) : (
                 <>
-                  <button
+                  <motion.button
                     type="button"
+                    whileTap={{ scale: 0.96 }}
                     onClick={() => {
                       onClose();
                       onOpenAuth();
@@ -565,23 +598,25 @@ function V4ProductModalInner({
                     className="rounded-xl border border-white/12 bg-white/[0.04] hover:bg-white/[0.09] px-3.5 py-3 text-xs font-semibold text-zinc-200 transition-colors shrink-0"
                   >
                     {isAr ? "الخزنة" : "Vault"}
-                  </button>
-                  <button
+                  </motion.button>
+                  <motion.button
                     type="submit"
+                    whileTap={{ scale: 0.96 }}
                     disabled={isSubmitDisabled}
-                    className="flex-1 rounded-xl bg-white hover:bg-emerald-400 py-3 px-4 text-xs sm:text-sm font-bold text-[#050507] transition-all active:scale-[0.98] disabled:opacity-45 disabled:pointer-events-none flex items-center justify-between gap-2"
+                    className="flex-1 rounded-xl bg-white hover:bg-emerald-400 py-3 px-4 text-xs sm:text-sm font-bold text-[#050507] transition-colors disabled:opacity-45 disabled:pointer-events-none flex items-center justify-between gap-2"
                   >
                     <span>{copy.confirmOrder}</span>
-                    <span className="font-display tabular-nums">
-                      {formatPrice(totalUsd)}
-                    </span>
-                  </button>
+                    <AnimatedPrice
+                      usd={totalUsd}
+                      className="font-display font-bold"
+                    />
+                  </motion.button>
                 </>
               )}
             </div>
           </form>
         )}
-      </div>
+      </motion.div>
     </div>
   );
 }

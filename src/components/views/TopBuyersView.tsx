@@ -67,6 +67,7 @@ export function TopBuyersView({ variant }: { variant: ThemeVersion }) {
           >
             <div className="flex items-center justify-between">
               <span
+                dir="ltr"
                 className={`inline-flex items-center justify-center h-7 px-2.5 rounded-lg text-xs font-mono tabular-nums ${rankBadgeClass(
                   buyer.rank
                 )}`}
@@ -86,9 +87,14 @@ export function TopBuyersView({ variant }: { variant: ThemeVersion }) {
               >
                 {buyer.maskedHandle}
               </p>
-              <p className="text-[11px] text-zinc-400 mt-0.5">
-                {lang === "ar" ? buyer.favoriteCategoryAr : buyer.favoriteCategoryEn} ·{" "}
-                {buyer.ordersCount} {copy.ordersCountLabel}
+              <p className="text-[11px] text-zinc-400 mt-0.5 flex items-center gap-1.5 flex-wrap">
+                <span className="[unicode-bidi:isolate]">
+                  {lang === "ar" ? buyer.favoriteCategoryAr : buyer.favoriteCategoryEn}
+                </span>
+                <span>·</span>
+                <span className="[unicode-bidi:isolate] tabular-nums">
+                  {buyer.ordersCount} {copy.ordersCountLabel}
+                </span>
               </p>
             </div>
 
@@ -111,6 +117,7 @@ export function TopBuyersView({ variant }: { variant: ThemeVersion }) {
           >
             <div className="flex items-center gap-3 min-w-0">
               <span
+                dir="ltr"
                 className={`inline-flex items-center justify-center w-8 h-7 rounded-lg text-xs font-mono tabular-nums shrink-0 ${rankBadgeClass(
                   buyer.rank
                 )}`}
@@ -124,9 +131,14 @@ export function TopBuyersView({ variant }: { variant: ThemeVersion }) {
                 >
                   {buyer.maskedHandle}
                 </p>
-                <p className="text-[11px] text-zinc-400">
-                  {lang === "ar" ? buyer.tierAr : buyer.tierEn} · {buyer.ordersCount}{" "}
-                  {copy.ordersCountLabel}
+                <p className="text-[11px] text-zinc-400 flex items-center gap-1.5 flex-wrap">
+                  <span className="[unicode-bidi:isolate]">
+                    {lang === "ar" ? buyer.tierAr : buyer.tierEn}
+                  </span>
+                  <span>·</span>
+                  <span className="[unicode-bidi:isolate] tabular-nums">
+                    {buyer.ordersCount} {copy.ordersCountLabel}
+                  </span>
                 </p>
               </div>
             </div>
