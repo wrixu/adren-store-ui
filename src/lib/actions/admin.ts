@@ -6,12 +6,17 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isOxaPayConfigured } from "@/lib/crypto/oxapay";
 import { mapRpcErrorMessage } from "@/lib/pricing";
-import { bulkEpinAdapter } from "@/lib/suppliers/bulkepin";
+import {
+  bulkEpinAdapter,
+  normalizeBulkEpinMeta,
+} from "@/lib/suppliers/bulkepin";
+import { computeMarkedUpPrice, DEFAULT_MARKUP_RULE } from "@/lib/suppliers/pricing";
 import { syncSupplierOrderStatus } from "@/lib/suppliers/router";
 import type {
   BulkEpinCatalogKind,
   BulkEpinOrderKind,
   SupplierCatalogEntry,
+  SupplierMarkupRule,
   SupplierMetaConfig,
   SupplierOfferOption,
 } from "@/lib/suppliers/types";
@@ -1286,5 +1291,663 @@ export async function adminGetBulkEpinHealthAction(lang: Lang): Promise<
     currency: bal.currency,
     webhookConfigured: Boolean(bal.webhookConfigured),
     webhookEnabled: Boolean(bal.webhookEnabled),
+  };
+}
+
+export interface ImporterCatalogItem {
+  id: string;
+  orderKind: BulkEpinOrderKind;
+  name: string;
+  note?: string | null;
+  region?: string | null;
+  platform?: string | null;
+  imageUrl?: string | null;
+}
+
+const TELEGRAM_SYNTHETIC_PRODUCTS: ImporterCatalogItem[] = [
+  {
+    id: "telegram-stars",
+    orderKind: "telegram-stars",
+    name: "Telegram Stars (Direct)",
+    note: "Direct username stars top-up (50-10000 stars)",
+    region: "GLOBAL",
+    platform: "Telegram",
+    imageUrl: null,
+  },
+  {
+    id: "telegram-premium",
+    orderKind: "telegram-premium",
+    name: "Telegram Premium (Direct Gift)",
+    note: "Direct 3, 6, or 12 months Telegram Premium gift",
+    region: "GLOBAL",
+    platform: "Telegram",
+    imageUrl: null,
+  },
+];
+
+export async function adminSearchBulkEpinImporterAction(
+  tab: "all" | "topups" | "giftcards" | "gamekeys" | "telegram",
+  search: string,
+  lang: Lang
+): Promise<
+  | { ok: true; items: ImporterCatalogItem[] }
+  | { ok: false; error: string }
+> {
+  try {
+    await assertAdminAction();
+  } catch (err) {
+    return {
+      ok: false,
+      error: mapRpcErrorMessage((err as Error).message, lang),
+    };
+  }
+
+  const q = search.trim().toLowerCase();
+  const matchingTelegram = TELEGRAM_SYNTHETIC_PRODUCTS.filter(
+    (item) =>
+      !q ||
+      item.name.toLowerCase().includes(q) ||
+      item.id.toLowerCase().includes(q)
+  );
+
+  if (tab === "telegram") {
+    return { ok: true, items: matchingTelegram };
+  }
+
+  const kindsToFetch: BulkEpinCatalogKind[] =
+    tab === "all" ? ["topups", "giftcards", "gamekeys"] : [tab];
+  const limitPerKind = tab === "all" ? 35 : 80;
+
+  const responses = await Promise.all(
+    kindsToFetch.map((kind) =>
+      bulkEpinAdapter.listCatalog({
+        kind,
+        search: search.trim(),
+        limit: limitPerKind,
+        offset: 0,
+      })
+    )
+  );
+
+  const items: ImporterCatalogItem[] = [];
+  if (tab === "all") {
+    items.push(...matchingTelegram);
+  }
+
+  let anySuccess = tab === "all" && matchingTelegram.length > 0;
+  let lastError = "";
+
+  for (let i = 0; i < responses.length; i++) {
+    const res = responses[i];
+    const kind = kindsToFetch[i];
+    if (res.ok) {
+      anySuccess = true;
+      for (const entry of res.items) {
+        items.push({
+          id: entry.id,
+          orderKind: kind,
+          name: entry.name,
+          note: entry.note,
+          region: entry.region,
+          platform: entry.platform,
+          imageUrl: entry.imageUrl,
+        });
+      }
+    } else {
+      lastError = res.error;
+    }
+  }
+
+  if (!anySuccess && lastError) {
+    return { ok: false, error: lastError };
+  }
+
+  return { ok: true, items };
+}
+
+function buildOfferSignature(
+  supplierProductId: string | null | undefined,
+  fixedParams: Record<string, unknown> | undefined
+): string {
+  const key = (supplierProductId || "").trim();
+  const sortedEntries = Object.entries(fixedParams || {})
+    .filter(([, v]) => v !== undefined && v !== null)
+    .sort(([a], [b]) => a.localeCompare(b));
+  return `${key}::${JSON.stringify(sortedEntries)}`;
+}
+
+function buildPackageSlug(label: string, idx: number, used: Set<string>): string {
+  const base =
+    label
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/(^-|-$)/g, "")
+      .slice(0, 44) || `pkg-${idx + 1}`;
+  let candidate = base;
+  let n = 2;
+  while (used.has(candidate)) {
+    candidate = `${base.slice(0, 38)}-${n++}`;
+  }
+  used.add(candidate);
+  return candidate;
+}
+
+export async function adminBulkImportBulkEpinAction(
+  input: {
+    target:
+      | {
+          mode: "new";
+          categoryId: string;
+          nameAr: string;
+          nameEn: string;
+          subtitleAr: string;
+          subtitleEn: string;
+          imageUrl: string;
+          deliveryType: DeliveryType;
+          customFields: ProductCustomField[];
+        }
+      | {
+          mode: "existing";
+          productId: string;
+          fallbackCustomFields?: ProductCustomField[];
+        };
+    markupRule: SupplierMarkupRule;
+    offers: Array<{
+      supplierProductId: string;
+      labelAr: string;
+      labelEn: string;
+      costUsd: number;
+      priceUsd: number;
+      supplierMeta: SupplierMetaConfig;
+    }>;
+  },
+  lang: Lang
+): Promise<
+  | {
+      ok: true;
+      productId: string;
+      createdCount: number;
+      updatedCount: number;
+      skippedCount: number;
+    }
+  | { ok: false; error: string }
+> {
+  let actor: AuditActor;
+  try {
+    const ctx = await assertAdminAction();
+    actor = {
+      id: ctx.user!.id,
+      email: ctx.profile?.email || ctx.user?.email || "admin",
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error: mapRpcErrorMessage((err as Error).message, lang),
+    };
+  }
+
+  if (!Array.isArray(input.offers) || input.offers.length === 0) {
+    return {
+      ok: false,
+      error:
+        lang === "ar"
+          ? "يرجى تحديد باقة واحدة على الأقل للاستيراد."
+          : "Select at least one offer to import.",
+    };
+  }
+
+  const supabase = await createServerSupabaseClient();
+  const admin = createAdminClient();
+  let targetProductId = "";
+
+  if (input.target.mode === "new") {
+    const t = input.target;
+    const rawBaseSlug = (t.nameEn || t.nameAr || "product")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/(^-|-$)/g, "")
+      .slice(0, 44);
+    let uniqueSlug = rawBaseSlug || `prod-${Date.now().toString(36).slice(-5)}`;
+
+    const { data: existingSlug } = await admin
+      .from("products")
+      .select("id")
+      .eq("slug", uniqueSlug)
+      .maybeSingle();
+    if (existingSlug) {
+      uniqueSlug = `${uniqueSlug}-${Date.now().toString(36).slice(-4)}`;
+    }
+
+    const brandTag =
+      t.nameEn
+        .replace(/[^a-zA-Z0-9\s]/g, "")
+        .trim()
+        .slice(0, 12)
+        .toUpperCase() || "ADREN";
+
+    const { data: insertedProd, error: prodErr } = await supabase
+      .from("products")
+      .insert({
+        slug: uniqueSlug,
+        category_id: t.categoryId,
+        name_ar: t.nameAr.trim(),
+        name_en: t.nameEn.trim(),
+        brand_tag: brandTag,
+        subtitle_ar: t.subtitleAr.trim(),
+        subtitle_en: t.subtitleEn.trim(),
+        delivery_type: t.deliveryType,
+        delivery_speed_ar: "فوري",
+        delivery_speed_en: "Instant",
+        image_url: t.imageUrl.trim(),
+        accent_hex: "#10B981",
+        surface_tint: "#121821",
+        custom_fields: t.customFields || [],
+        is_featured: false,
+        is_best_seller: false,
+        is_active: true,
+        sort_order: 100,
+      })
+      .select("id")
+      .single();
+
+    if (prodErr || !insertedProd) {
+      return {
+        ok: false,
+        error: mapRpcErrorMessage(prodErr?.message || "", lang),
+      };
+    }
+    targetProductId = insertedProd.id;
+  } else {
+    targetProductId = input.target.productId;
+    const { data: existingProd } = await supabase
+      .from("products")
+      .select("id, custom_fields")
+      .eq("id", targetProductId)
+      .maybeSingle();
+    if (!existingProd) {
+      return {
+        ok: false,
+        error:
+          lang === "ar"
+            ? "المنتج المحدد غير موجود."
+            : "Target product not found.",
+      };
+    }
+    const existingFields = Array.isArray(existingProd.custom_fields)
+      ? existingProd.custom_fields
+      : [];
+    if (
+      existingFields.length === 0 &&
+      input.target.fallbackCustomFields &&
+      input.target.fallbackCustomFields.length > 0
+    ) {
+      await supabase
+        .from("products")
+        .update({ custom_fields: input.target.fallbackCustomFields })
+        .eq("id", targetProductId);
+    }
+  }
+
+  // Inspect existing packages on target product to prevent duplicates
+  const { data: existingPkgs } = await admin
+    .from("product_packages")
+    .select("id, slug, supplier_product_id, supplier_meta")
+    .eq("product_id", targetProductId);
+
+  const usedSlugs = new Set<string>(
+    (existingPkgs ?? []).map((p) => String(p.slug || ""))
+  );
+  const existingBySig = new Map<string, string>();
+  for (const p of existingPkgs ?? []) {
+    if (p.supplier_product_id) {
+      const meta = normalizeBulkEpinMeta(p.supplier_product_id, p.supplier_meta);
+      existingBySig.set(
+        buildOfferSignature(p.supplier_product_id, meta.fixed_params),
+        p.id
+      );
+    }
+  }
+
+  let createdCount = 0;
+  let updatedCount = 0;
+  let skippedCount = 0;
+
+  for (let i = 0; i < input.offers.length; i++) {
+    const offer = input.offers[i];
+    const cleanCost = Math.max(0, Number(offer.costUsd || 0));
+    const cleanPrice = Number(offer.priceUsd || 0);
+    if (cleanPrice <= 0) {
+      skippedCount++;
+      continue;
+    }
+
+    const enrichedMeta: SupplierMetaConfig = {
+      ...offer.supplierMeta,
+      markup_rule: input.markupRule,
+    };
+    const sig = buildOfferSignature(
+      offer.supplierProductId,
+      enrichedMeta.fixed_params
+    );
+    const existingPkgId = existingBySig.get(sig);
+
+    if (existingPkgId) {
+      const { error: updErr } = await supabase
+        .from("product_packages")
+        .update({
+          price_usd: Number(cleanPrice.toFixed(4)),
+          fulfillment_mode: "supplier_api",
+          supplier_provider: "bulkepin",
+          supplier_product_id: offer.supplierProductId.trim(),
+          supplier_meta: enrichedMeta,
+          max_supplier_cost_usd: null,
+          auto_fallback_to_manual: true,
+        })
+        .eq("id", existingPkgId);
+
+      if (updErr) {
+        skippedCount++;
+        continue;
+      }
+
+      await supabase.from("product_package_costs").upsert({
+        package_id: existingPkgId,
+        cost_usd: Number(cleanCost.toFixed(4)),
+        updated_at: new Date().toISOString(),
+      });
+      updatedCount++;
+      continue;
+    }
+
+    const pkgSlug = buildPackageSlug(
+      offer.labelEn || offer.supplierProductId,
+      i,
+      usedSlugs
+    );
+
+    const { data: insertedPkg, error: pkgErr } = await supabase
+      .from("product_packages")
+      .insert({
+        product_id: targetProductId,
+        slug: pkgSlug,
+        label_ar: offer.labelAr.trim() || offer.labelEn.trim(),
+        label_en: offer.labelEn.trim() || offer.labelAr.trim(),
+        price_usd: Number(cleanPrice.toFixed(4)),
+        silver_price_usd: null,
+        noir_price_usd: null,
+        manual_stock: 0,
+        low_stock_threshold: 5,
+        is_popular: i === 0,
+        is_active: true,
+        sort_order: (existingPkgs?.length ?? 0) + i + 1,
+        fulfillment_mode: "supplier_api",
+        supplier_provider: "bulkepin",
+        supplier_product_id: offer.supplierProductId.trim(),
+        supplier_meta: enrichedMeta,
+        max_supplier_cost_usd: null,
+        auto_fallback_to_manual: true,
+      })
+      .select("id")
+      .single();
+
+    if (pkgErr || !insertedPkg) {
+      skippedCount++;
+      continue;
+    }
+
+    await supabase.from("product_package_costs").upsert({
+      package_id: insertedPkg.id,
+      cost_usd: Number(cleanCost.toFixed(4)),
+      updated_at: new Date().toISOString(),
+    });
+    existingBySig.set(sig, insertedPkg.id);
+    createdCount++;
+  }
+
+  await writeAdminAuditLog(
+    actor,
+    "bulk_import_bulkepin",
+    "product",
+    targetProductId,
+    {
+      created_count: createdCount,
+      updated_count: updatedCount,
+      skipped_count: skippedCount,
+      markup_rule: input.markupRule,
+    }
+  );
+
+  revalidatePath("/");
+  revalidatePath("/admin");
+
+  return {
+    ok: true,
+    productId: targetProductId,
+    createdCount,
+    updatedCount,
+    skippedCount,
+  };
+}
+
+export async function adminSyncBulkEpinPricesAction(
+  options: {
+    autoUpdateSellingPrice: boolean;
+    defaultMarkupPercent?: number;
+  },
+  lang: Lang
+): Promise<
+  | {
+      ok: true;
+      updatedCount: number;
+      priceUpdatedCount: number;
+      lossCount: number;
+      skippedCount: number;
+      totalChecked: number;
+    }
+  | { ok: false; error: string }
+> {
+  let actor: AuditActor;
+  try {
+    const ctx = await assertAdminAction();
+    actor = {
+      id: ctx.user!.id,
+      email: ctx.profile?.email || ctx.user?.email || "admin",
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error: mapRpcErrorMessage((err as Error).message, lang),
+    };
+  }
+
+  const admin = createAdminClient();
+  const [{ data: packages }, { data: costRows }] = await Promise.all([
+    admin
+      .from("product_packages")
+      .select(
+        "id, price_usd, supplier_product_id, supplier_meta, max_supplier_cost_usd"
+      )
+      .eq("fulfillment_mode", "supplier_api")
+      .eq("supplier_provider", "bulkepin"),
+    admin.from("product_package_costs").select("package_id, cost_usd"),
+  ]);
+
+  const linked = packages ?? [];
+  if (linked.length === 0) {
+    return {
+      ok: true,
+      updatedCount: 0,
+      priceUpdatedCount: 0,
+      lossCount: 0,
+      skippedCount: 0,
+      totalChecked: 0,
+    };
+  }
+
+  const existingCostMap = new Map(
+    (costRows ?? []).map((c) => [c.package_id as string, Number(c.cost_usd ?? 0)])
+  );
+
+  type SyncGroup = {
+    kind: BulkEpinOrderKind;
+    parentId: string;
+    items: typeof linked;
+  };
+  const groups = new Map<string, SyncGroup>();
+
+  for (const pkg of linked) {
+    const meta = normalizeBulkEpinMeta(pkg.supplier_product_id, pkg.supplier_meta);
+    const kind = (meta.kind || "topups") as BulkEpinOrderKind;
+    const parentId =
+      kind === "telegram-stars" ||
+      kind === "telegram-premium" ||
+      kind === "steam-topup"
+        ? ""
+        : String(meta.parent_id || "");
+
+    const groupKey = `${kind}::${parentId}`;
+    const existing = groups.get(groupKey);
+    if (existing) {
+      existing.items.push(pkg);
+    } else {
+      groups.set(groupKey, { kind, parentId, items: [pkg] });
+    }
+  }
+
+  const fallbackRule: SupplierMarkupRule = {
+    markup_type: "percent",
+    markup_value: Number(options.defaultMarkupPercent ?? DEFAULT_MARKUP_RULE.markup_value),
+    rounding: "none",
+  };
+
+  let updatedCount = 0;
+  let priceUpdatedCount = 0;
+  let lossCount = 0;
+  let skippedCount = 0;
+
+  const groupList = Array.from(groups.values());
+  const CONCURRENCY = 5;
+
+  for (let i = 0; i < groupList.length; i += CONCURRENCY) {
+    const slice = groupList.slice(i, i + CONCURRENCY);
+    const offersResults = await Promise.all(
+      slice.map(async (g) => {
+        if (
+          !g.parentId &&
+          g.kind !== "telegram-stars" &&
+          g.kind !== "telegram-premium" &&
+          g.kind !== "steam-topup"
+        ) {
+          return { group: g, res: { ok: false as const, error: "Missing parent_id" } };
+        }
+        const res = await bulkEpinAdapter.listOffers({
+          kind: g.kind,
+          id: g.parentId || undefined,
+        });
+        return { group: g, res };
+      })
+    );
+
+    for (const { group, res } of offersResults) {
+      if (!res.ok) {
+        skippedCount += group.items.length;
+        continue;
+      }
+
+      for (const pkg of group.items) {
+        const meta = normalizeBulkEpinMeta(
+          pkg.supplier_product_id,
+          pkg.supplier_meta
+        );
+        const match = res.offers.find((o) => {
+          if (o.productKey !== (pkg.supplier_product_id || meta.product_key)) {
+            return false;
+          }
+          if (group.kind === "telegram-stars") {
+            return (
+              Number(o.fixedParams?.quantity) ===
+              Number(meta.fixed_params?.quantity)
+            );
+          }
+          if (group.kind === "telegram-premium") {
+            return (
+              Number(o.fixedParams?.months) === Number(meta.fixed_params?.months)
+            );
+          }
+          if (group.kind === "steam-gift" && meta.fixed_params?.sub_id) {
+            return (
+              Number(o.fixedParams?.sub_id) === Number(meta.fixed_params.sub_id)
+            );
+          }
+          return true;
+        });
+
+        if (!match || match.priceUsd <= 0) {
+          skippedCount++;
+          continue;
+        }
+
+        const liveCost = Number(match.priceUsd.toFixed(4));
+        const prevCost = existingCostMap.get(pkg.id) ?? 0;
+        let sellingPrice = Number(pkg.price_usd);
+
+        await admin.from("product_package_costs").upsert({
+          package_id: pkg.id,
+          cost_usd: liveCost,
+          updated_at: new Date().toISOString(),
+        });
+
+        if (options.autoUpdateSellingPrice) {
+          const rule = meta.markup_rule || fallbackRule;
+          const nextPrice = computeMarkedUpPrice(liveCost, rule);
+          const pkgUpdates: Record<string, unknown> = {
+            price_usd: nextPrice,
+          };
+          if (
+            pkg.max_supplier_cost_usd !== null &&
+            pkg.max_supplier_cost_usd !== undefined &&
+            Number(pkg.max_supplier_cost_usd) < liveCost
+          ) {
+            pkgUpdates.max_supplier_cost_usd = Math.min(
+              Number((liveCost * 1.05).toFixed(4)),
+              nextPrice
+            );
+          }
+          await admin.from("product_packages").update(pkgUpdates).eq("id", pkg.id);
+          if (Math.abs(nextPrice - sellingPrice) >= 0.0001) {
+            priceUpdatedCount++;
+          }
+          sellingPrice = nextPrice;
+        } else if (Math.abs(liveCost - prevCost) >= 0.0001) {
+          // cost changed
+        }
+
+        updatedCount++;
+        if (sellingPrice <= liveCost) {
+          lossCount++;
+        }
+      }
+    }
+  }
+
+  await writeAdminAuditLog(actor, "sync_bulkepin_prices", "catalog", "bulkepin", {
+    total_checked: linked.length,
+    updated_count: updatedCount,
+    price_updated_count: priceUpdatedCount,
+    loss_count: lossCount,
+    skipped_count: skippedCount,
+    auto_update_selling_price: options.autoUpdateSellingPrice,
+  });
+
+  revalidatePath("/");
+  revalidatePath("/admin");
+
+  return {
+    ok: true,
+    updatedCount,
+    priceUpdatedCount,
+    lossCount,
+    skippedCount,
+    totalChecked: linked.length,
   };
 }

@@ -13,9 +13,11 @@ import {
   Loader2,
   PackagePlus,
   Plus,
+  RefreshCw,
   Search,
   Sparkles,
   Trash2,
+  Zap,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import {
@@ -31,6 +33,10 @@ import {
   PackageDrawer,
   ProductDrawer,
 } from "@/components/admin/AdminCatalogDrawers";
+import {
+  BulkEpinImporterModal,
+  SyncPricesConfirmModal,
+} from "@/components/admin/BulkEpinImporterModal";
 import { SupplierHealthPill } from "@/components/admin/SupplierHealthBanner";
 import {
   adminBulkAddCodesAction,
@@ -78,6 +84,8 @@ export function AdminCatalogTab({
   const [defaultPackageProductId, setDefaultPackageProductId] = useState(
     products[0]?.id || ""
   );
+  const [importerOpen, setImporterOpen] = useState(false);
+  const [syncModalOpen, setSyncModalOpen] = useState(false);
 
   const categoryNameById = useMemo(
     () =>
@@ -211,11 +219,27 @@ export function AdminCatalogTab({
             )}
             <button
               type="button"
+              onClick={() => setSyncModalOpen(true)}
+              className={ADMIN_BTN_SECONDARY_CLS}
+            >
+              <RefreshCw className="w-3.5 h-3.5 text-emerald-400" />
+              <span>{isAr ? "مزامنة أسعار Bulk Epin" : "Sync Prices"}</span>
+            </button>
+            <button
+              type="button"
               onClick={() => setCategoriesModalOpen(true)}
               className={ADMIN_BTN_SECONDARY_CLS}
             >
               <FolderCog className="w-4 h-4 text-emerald-400" />
               <span>{isAr ? "إدارة التصنيفات" : "Categories"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setImporterOpen(true)}
+              className="rounded-xl border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 font-bold text-[13px] px-3.5 py-2 inline-flex items-center justify-center gap-1.5 transition-colors"
+            >
+              <Zap className="w-4 h-4" />
+              <span>{isAr ? "استيراد من Bulk Epin" : "Import Bulk Epin"}</span>
             </button>
             <button
               type="button"
@@ -651,6 +675,20 @@ export function AdminCatalogTab({
           products={products}
         />
       )}
+
+      {importerOpen && (
+        <BulkEpinImporterModal
+          onClose={() => setImporterOpen(false)}
+          categories={categories}
+          products={products}
+        />
+      )}
+
+      <SyncPricesConfirmModal
+        open={syncModalOpen}
+        onClose={() => setSyncModalOpen(false)}
+        onComplete={() => router.refresh()}
+      />
     </div>
   );
 }

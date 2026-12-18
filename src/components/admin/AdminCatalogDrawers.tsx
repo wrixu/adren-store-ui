@@ -37,6 +37,7 @@ import {
   adminUpsertProductAction,
 } from "@/lib/actions/admin";
 import type { AdminPackageItem, AdminProductItem } from "@/lib/data/admin";
+import { extractAutoSearchKeyword } from "@/lib/suppliers/pricing";
 import type { SupplierMetaConfig } from "@/lib/suppliers/types";
 import type {
   DeliveryType,
@@ -1533,12 +1534,29 @@ export function PackageDrawer({
         </form>
       </AdminDrawer>
 
-      <BulkEpinCatalogPickerModal
-        open={pickerOpen}
-        lang={lang}
-        onClose={() => setPickerOpen(false)}
-        onSelectOffer={handlePickedOffer}
-      />
+      {pickerOpen && (() => {
+        const selectedProd =
+          products.find((p) => p.id === productId) || targetProd;
+        const autoKw = extractAutoSearchKeyword(selectedProd?.name_en || "");
+        const autoKind =
+          selectedProd?.delivery_type === "digital_code"
+            ? "giftcards"
+            : selectedProd?.slug?.includes("telegram-stars")
+              ? "telegram-stars"
+              : selectedProd?.slug?.includes("telegram-premium")
+                ? "telegram-premium"
+                : "topups";
+        return (
+          <BulkEpinCatalogPickerModal
+            open
+            lang={lang}
+            defaultSearch={autoKw}
+            defaultKind={autoKind}
+            onClose={() => setPickerOpen(false)}
+            onSelectOffer={handlePickedOffer}
+          />
+        );
+      })()}
     </>
   );
 }

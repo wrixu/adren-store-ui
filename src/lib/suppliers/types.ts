@@ -20,6 +20,12 @@ export interface SupplierFieldDescriptor {
   required?: boolean;
 }
 
+export interface SupplierMarkupRule {
+  markup_type: "percent" | "fixed";
+  markup_value: number;
+  rounding: "none" | "99" | "95";
+}
+
 export interface SupplierMetaConfig {
   kind?: BulkEpinOrderKind;
   product_key?: string;
@@ -30,6 +36,7 @@ export interface SupplierMetaConfig {
   title?: string;
   required_fields?: SupplierFieldDescriptor[];
   note?: string;
+  markup_rule?: SupplierMarkupRule;
 }
 
 export interface SupplierBalanceResult {

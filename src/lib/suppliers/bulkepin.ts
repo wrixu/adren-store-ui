@@ -255,6 +255,26 @@ export function normalizeBulkEpinMeta(
     title: typeof metaObj.title === "string" ? metaObj.title : undefined,
     required_fields: normalizeFields(metaObj.required_fields),
     note: typeof metaObj.note === "string" ? metaObj.note : undefined,
+    markup_rule:
+      metaObj.markup_rule && typeof metaObj.markup_rule === "object"
+        ? {
+            markup_type:
+              (metaObj.markup_rule as Record<string, unknown>).markup_type ===
+              "fixed"
+                ? "fixed"
+                : "percent",
+            markup_value: Number(
+              (metaObj.markup_rule as Record<string, unknown>).markup_value ?? 12
+            ),
+            rounding:
+              (metaObj.markup_rule as Record<string, unknown>).rounding === "99"
+                ? "99"
+                : (metaObj.markup_rule as Record<string, unknown>).rounding ===
+                    "95"
+                  ? "95"
+                  : "none",
+          }
+        : undefined,
   };
 }
 
@@ -617,7 +637,12 @@ export const bulkEpinAdapter: SupplierAdapter = {
         region: typeof item.region === "string" ? item.region : null,
         platform: typeof item.platform === "string" ? item.platform : null,
         appid: typeof item.appid === "number" ? item.appid : null,
-        imageUrl: typeof item.imageurl === "string" ? item.imageurl : null,
+        imageUrl:
+          typeof item.imageurl === "string" && item.imageurl.trim()
+            ? item.imageurl.trim().startsWith("/")
+              ? `https://bulkepin.com${item.imageurl.trim()}`
+              : item.imageurl.trim()
+            : null,
       });
     }
 

@@ -43,15 +43,19 @@ export function BulkEpinCatalogPickerModal({
   lang,
   onClose,
   onSelectOffer,
+  defaultSearch = "",
+  defaultKind = "topups",
 }: {
   open: boolean;
   lang: Lang;
   onClose: () => void;
   onSelectOffer: (picked: PickedBulkEpinOffer) => void;
+  defaultSearch?: string;
+  defaultKind?: BulkEpinOrderKind;
 }) {
   const isAr = lang === "ar";
-  const [kind, setKind] = useState<BulkEpinOrderKind>("topups");
-  const [search, setSearch] = useState("");
+  const [kind, setKind] = useState<BulkEpinOrderKind>(defaultKind);
+  const [search, setSearch] = useState(defaultSearch);
   const [loadingCatalog, setLoadingCatalog] = useState(false);
   const [loadingOffers, setLoadingOffers] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -129,7 +133,7 @@ export function BulkEpinCatalogPickerModal({
 
       const res = await adminSearchBulkEpinCatalogAction(
         kind as BulkEpinCatalogKind,
-        "",
+        defaultSearch,
         lang
       );
       if (cancelled) return;
@@ -151,7 +155,7 @@ export function BulkEpinCatalogPickerModal({
     return () => {
       cancelled = true;
     };
-  }, [open, kind, lang]);
+  }, [open, kind, lang, defaultSearch]);
 
   const handleSelectEntry = async (entry: SupplierCatalogEntry) => {
     setSelectedEntry(entry);
