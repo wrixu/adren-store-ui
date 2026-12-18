@@ -97,17 +97,29 @@ export async function POST(request: Request) {
   const created = Array.isArray(data?.orders) ? data.orders[0] : null;
   if (created && !data?.replayed) {
     const alerts: Promise<void>[] = [
-      notifyAdminNewOrder({
-        orderNumber: created.order_number,
-        userEmail: profileObj.email,
-        productName: created.product_name_ar,
-        packageLabel: created.package_label_ar,
-        totalUsd: Number(created.total_price_usd),
-        deliveryType: created.delivery_type,
-        status: created.status,
-        targetInputs: created.target_inputs,
-        source: "RESELLER_API",
-      }),
+      (async () => {
+        const ref = await notifyAdminNewOrder({
+          orderNumber: created.order_number,
+          userEmail: profileObj.email,
+          productName: created.product_name_ar,
+          packageLabel: created.package_label_ar,
+          totalUsd: Number(created.total_price_usd),
+          deliveryType: created.delivery_type,
+          status: created.status,
+          targetInputs: created.target_inputs,
+          source: "RESELLER_API",
+        });
+        if (ref) {
+          await admin
+            .from("orders")
+            .update({
+              telegram_chat_id: ref.chatId,
+              telegram_thread_id: ref.threadId,
+              telegram_message_id: ref.messageId,
+            })
+            .eq("id", created.id);
+        }
+      })(),
     ];
     if (created.low_stock_alert) {
       alerts.push(
@@ -115,7 +127,7 @@ export async function POST(request: Request) {
           productName: created.product_name_ar,
           packageLabel: created.package_label_ar,
           remainingStock: Number(created.remaining_stock ?? 0),
-        })
+        }).then(() => undefined)
       );
     }
     await Promise.allSettled(alerts);

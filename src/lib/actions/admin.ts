@@ -5,6 +5,12 @@ import { assertAdminAction } from "@/lib/auth/guards";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { mapRpcErrorMessage } from "@/lib/pricing";
+import {
+  updateDepositOpsMessage,
+  updateOrderOpsMessage,
+  updateTicketOpsMessage,
+  type TelegramMessageRef,
+} from "@/lib/telegram";
 import type {
   DeliveryType,
   FaqItem,
@@ -19,8 +25,10 @@ export async function adminUpdateOrderStatusAction(
   note: string,
   lang: Lang
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  let adminEmail = "";
   try {
-    await assertAdminAction();
+    const ctx = await assertAdminAction();
+    adminEmail = ctx.profile?.email || ctx.user?.email || "admin";
   } catch (err) {
     return {
       ok: false,
@@ -29,14 +37,57 @@ export async function adminUpdateOrderStatusAction(
   }
 
   const supabase = await createServerSupabaseClient();
-  const { error } = await supabase.rpc("update_order_status", {
-    p_order_id: orderId,
-    p_new_status: newStatus,
-    p_note: note,
-  });
+  const { data: updatedOrder, error } = await supabase.rpc(
+    "update_order_status",
+    {
+      p_order_id: orderId,
+      p_new_status: newStatus,
+      p_note: note,
+    }
+  );
 
   if (error) {
     return { ok: false, error: mapRpcErrorMessage(error.message, lang) };
+  }
+
+  if (updatedOrder) {
+    const admin = createAdminClient();
+    const { data: buyer } = await admin
+      .from("profiles")
+      .select("email")
+      .eq("id", updatedOrder.user_id)
+      .maybeSingle();
+
+    const ref: TelegramMessageRef | null = await updateOrderOpsMessage({
+      status: newStatus,
+      deliveryType: updatedOrder.delivery_type,
+      orderNumber: updatedOrder.order_number,
+      userEmail: buyer?.email || "unknown",
+      productName: updatedOrder.product_name_ar,
+      packageLabel: updatedOrder.package_label_ar,
+      totalUsd: Number(updatedOrder.total_price_usd),
+      targetInputs:
+        (updatedOrder.target_inputs as Record<string, string>) || {},
+      adminEmail,
+      deliveryNote: updatedOrder.delivery_note || "",
+      rejectionReason: updatedOrder.rejection_reason || "",
+      existingRef: {
+        chatId: updatedOrder.telegram_chat_id,
+        threadId: updatedOrder.telegram_thread_id,
+        messageId: updatedOrder.telegram_message_id,
+      },
+    });
+
+    if (ref && !updatedOrder.telegram_message_id) {
+      await admin
+        .from("orders")
+        .update({
+          telegram_chat_id: ref.chatId,
+          telegram_thread_id: ref.threadId,
+          telegram_message_id: ref.messageId,
+        })
+        .eq("id", updatedOrder.id);
+    }
   }
 
   revalidatePath("/admin");
@@ -51,8 +102,10 @@ export async function adminApproveDepositAction(
   adminNote: string,
   lang: Lang
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  let adminEmail = "";
   try {
-    await assertAdminAction();
+    const ctx = await assertAdminAction();
+    adminEmail = ctx.profile?.email || ctx.user?.email || "admin";
   } catch (err) {
     return {
       ok: false,
@@ -61,13 +114,51 @@ export async function adminApproveDepositAction(
   }
 
   const supabase = await createServerSupabaseClient();
-  const { error } = await supabase.rpc("approve_deposit", {
+  const { data: updatedDep, error } = await supabase.rpc("approve_deposit", {
     p_deposit_id: depositId,
     p_admin_note: adminNote,
   });
 
   if (error) {
     return { ok: false, error: mapRpcErrorMessage(error.message, lang) };
+  }
+
+  if (updatedDep) {
+    const admin = createAdminClient();
+    const { data: buyer } = await admin
+      .from("profiles")
+      .select("email")
+      .eq("id", updatedDep.user_id)
+      .maybeSingle();
+
+    const ref = await updateDepositOpsMessage({
+      status: "approved",
+      depositCode: updatedDep.deposit_code,
+      userEmail: buyer?.email || "unknown",
+      method: updatedDep.payment_method,
+      amountUsd: Number(updatedDep.amount_usd),
+      netCreditUsd: Number(updatedDep.net_credit_usd),
+      transactionRef: updatedDep.transaction_ref,
+      userNote: updatedDep.user_note || "",
+      adminEmail,
+      adminNote: updatedDep.admin_note || adminNote,
+      existingRef: {
+        chatId: updatedDep.telegram_chat_id,
+        threadId: updatedDep.telegram_thread_id,
+        messageId: updatedDep.telegram_message_id,
+      },
+    });
+
+    if (ref && !updatedDep.telegram_message_id) {
+      await admin
+        .from("deposits")
+        .update({
+          telegram_chat_id: ref.chatId,
+          telegram_thread_id: ref.threadId,
+          telegram_message_id: ref.messageId,
+        })
+        .eq("id", updatedDep.id);
+    }
   }
 
   revalidatePath("/admin");
@@ -80,8 +171,10 @@ export async function adminRejectDepositAction(
   reason: string,
   lang: Lang
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  let adminEmail = "";
   try {
-    await assertAdminAction();
+    const ctx = await assertAdminAction();
+    adminEmail = ctx.profile?.email || ctx.user?.email || "admin";
   } catch (err) {
     return {
       ok: false,
@@ -90,13 +183,51 @@ export async function adminRejectDepositAction(
   }
 
   const supabase = await createServerSupabaseClient();
-  const { error } = await supabase.rpc("reject_deposit", {
+  const { data: updatedDep, error } = await supabase.rpc("reject_deposit", {
     p_deposit_id: depositId,
     p_rejection_reason: reason,
   });
 
   if (error) {
     return { ok: false, error: mapRpcErrorMessage(error.message, lang) };
+  }
+
+  if (updatedDep) {
+    const admin = createAdminClient();
+    const { data: buyer } = await admin
+      .from("profiles")
+      .select("email")
+      .eq("id", updatedDep.user_id)
+      .maybeSingle();
+
+    const ref = await updateDepositOpsMessage({
+      status: "rejected",
+      depositCode: updatedDep.deposit_code,
+      userEmail: buyer?.email || "unknown",
+      method: updatedDep.payment_method,
+      amountUsd: Number(updatedDep.amount_usd),
+      netCreditUsd: Number(updatedDep.net_credit_usd),
+      transactionRef: updatedDep.transaction_ref,
+      userNote: updatedDep.user_note || "",
+      adminEmail,
+      rejectionReason: updatedDep.rejection_reason || reason,
+      existingRef: {
+        chatId: updatedDep.telegram_chat_id,
+        threadId: updatedDep.telegram_thread_id,
+        messageId: updatedDep.telegram_message_id,
+      },
+    });
+
+    if (ref && !updatedDep.telegram_message_id) {
+      await admin
+        .from("deposits")
+        .update({
+          telegram_chat_id: ref.chatId,
+          telegram_thread_id: ref.threadId,
+          telegram_message_id: ref.messageId,
+        })
+        .eq("id", updatedDep.id);
+    }
   }
 
   revalidatePath("/admin");
@@ -689,9 +820,11 @@ export async function adminReplyTicketAction(
   lang: Lang
 ): Promise<{ ok: true } | { ok: false; error: string }> {
   let adminId = "";
+  let adminEmail = "";
   try {
     const ctx = await assertAdminAction();
     adminId = ctx.user!.id;
+    adminEmail = ctx.profile?.email || ctx.user?.email || "admin";
   } catch (err) {
     return {
       ok: false,
@@ -714,13 +847,52 @@ export async function adminReplyTicketAction(
     }
   }
 
-  const { error: ticketErr } = await supabase
+  const { data: ticket, error: ticketErr } = await supabase
     .from("support_tickets")
     .update({ status: newStatus, updated_at: new Date().toISOString() })
-    .eq("id", ticketId);
+    .eq("id", ticketId)
+    .select(
+      "id, ticket_code, user_id, category, subject, telegram_chat_id, telegram_thread_id, telegram_message_id"
+    )
+    .single();
 
   if (ticketErr) {
     return { ok: false, error: mapRpcErrorMessage(ticketErr.message, lang) };
+  }
+
+  if (ticket) {
+    const admin = createAdminClient();
+    const { data: customer } = await admin
+      .from("profiles")
+      .select("email")
+      .eq("id", ticket.user_id)
+      .maybeSingle();
+
+    const ref = await updateTicketOpsMessage({
+      state: newStatus === "closed" ? "closed" : "admin_replied",
+      ticketCode: ticket.ticket_code,
+      userEmail: customer?.email || "unknown",
+      category: ticket.category,
+      subject: ticket.subject,
+      messagePreview: cleanMsg || undefined,
+      adminEmail,
+      existingRef: {
+        chatId: ticket.telegram_chat_id,
+        threadId: ticket.telegram_thread_id,
+        messageId: ticket.telegram_message_id,
+      },
+    });
+
+    if (ref && !ticket.telegram_message_id) {
+      await admin
+        .from("support_tickets")
+        .update({
+          telegram_chat_id: ref.chatId,
+          telegram_thread_id: ref.threadId,
+          telegram_message_id: ref.messageId,
+        })
+        .eq("id", ticket.id);
+    }
   }
 
   revalidatePath("/admin");

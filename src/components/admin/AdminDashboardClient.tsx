@@ -25,23 +25,26 @@ import type { getAdminDashboardData } from "@/lib/data/admin";
 
 type AdminDashboardPayload = Awaited<ReturnType<typeof getAdminDashboardData>>;
 
+type AdminTabId =
+  | "overview"
+  | "orders"
+  | "finance"
+  | "catalog"
+  | "vault"
+  | "users"
+  | "settings";
+
 export function AdminDashboardClient({
   data,
+  initialTab = "overview",
 }: {
   data: AdminDashboardPayload;
+  initialTab?: AdminTabId;
 }) {
   const { lang } = useStore();
   const isAr = lang === "ar";
 
-  const [tab, setTab] = useState<
-    | "overview"
-    | "orders"
-    | "finance"
-    | "catalog"
-    | "vault"
-    | "users"
-    | "settings"
-  >("overview");
+  const [tab, setTab] = useState<AdminTabId>(initialTab);
 
   const tabs = [
     { id: "overview" as const, label: isAr ? "نظرة عامة" : "Overview", icon: BarChart3 },

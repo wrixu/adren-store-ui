@@ -7,12 +7,14 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getAuthenticatedContext, isOfficialAdminContext } from "@/lib/auth/guards";
 import { mapRpcErrorMessage } from "@/lib/pricing";
 import {
+  notifyAdminCustomerTicketReply,
   notifyAdminLowStock,
   notifyAdminNewDeposit,
   notifyAdminNewOrder,
   notifyAdminNewTicket,
+  type TelegramMessageRef,
 } from "@/lib/telegram";
-import type { Lang } from "@/types/store";
+import type { Lang, OrderStatus } from "@/types/store";
 
 export interface CheckoutLineInput {
   packageId: string;
@@ -34,6 +36,27 @@ export interface PlacedOrderResultItem {
   codes: string[];
   remaining_stock: number;
   low_stock_alert: boolean;
+}
+
+async function persistTelegramRef(
+  table: "orders" | "deposits" | "support_tickets",
+  rowId: string,
+  ref: TelegramMessageRef | null
+) {
+  if (!ref) return;
+  try {
+    const admin = createAdminClient();
+    await admin
+      .from(table)
+      .update({
+        telegram_chat_id: ref.chatId,
+        telegram_thread_id: ref.threadId,
+        telegram_message_id: ref.messageId,
+      })
+      .eq("id", rowId);
+  } catch (err) {
+    console.error(`Failed persisting Telegram ref on ${table}:`, err);
+  }
 }
 
 export async function checkoutItemsAction(
@@ -89,32 +112,35 @@ export async function checkoutItemsAction(
   const balanceUsd = Number(data?.balance_usd ?? ctx.profile.balance_usd);
 
   if (!replayed && orders.length > 0) {
-    const notifications: Promise<void>[] = [];
+    const tasks: Promise<void>[] = [];
     for (const order of orders) {
-      notifications.push(
-        notifyAdminNewOrder({
-          orderNumber: order.order_number,
-          userEmail: ctx.profile.email,
-          productName: order.product_name_ar,
-          packageLabel: order.package_label_ar,
-          totalUsd: Number(order.total_price_usd),
-          deliveryType: order.delivery_type,
-          status: order.status,
-          targetInputs: order.target_inputs,
-          source: "WEB",
-        })
+      tasks.push(
+        (async () => {
+          const ref = await notifyAdminNewOrder({
+            orderNumber: order.order_number,
+            userEmail: ctx.profile!.email,
+            productName: order.product_name_ar,
+            packageLabel: order.package_label_ar,
+            totalUsd: Number(order.total_price_usd),
+            deliveryType: order.delivery_type,
+            status: (order.status as OrderStatus) || "pending",
+            targetInputs: order.target_inputs,
+            source: "WEB",
+          });
+          await persistTelegramRef("orders", order.id, ref);
+        })()
       );
       if (order.low_stock_alert) {
-        notifications.push(
+        tasks.push(
           notifyAdminLowStock({
             productName: order.product_name_ar,
             packageLabel: order.package_label_ar,
             remainingStock: Number(order.remaining_stock ?? 0),
-          })
+          }).then(() => undefined)
         );
       }
     }
-    await Promise.allSettled(notifications);
+    await Promise.allSettled(tasks);
   }
 
   revalidatePath("/");
@@ -159,14 +185,16 @@ export async function submitDepositAction(
     };
   }
 
-  await notifyAdminNewDeposit({
+  const ref = await notifyAdminNewDeposit({
     depositCode: data.deposit_code,
     userEmail: ctx.profile.email,
     method: data.payment_method,
     amountUsd: Number(data.amount_usd),
     netCreditUsd: Number(data.net_credit_usd),
     transactionRef: data.transaction_ref,
+    userNote: data.user_note || input.userNote,
   });
+  await persistTelegramRef("deposits", data.id, ref);
 
   revalidatePath("/wallet");
   revalidatePath("/admin");
@@ -376,13 +404,14 @@ export async function createSupportTicketAction(
     return { ok: false, error: mapRpcErrorMessage(msgErr.message, lang) };
   }
 
-  await notifyAdminNewTicket({
+  const ref = await notifyAdminNewTicket({
     ticketCode: ticket.ticket_code,
     userEmail: ctx.profile.email,
     category: ticket.category,
     subject: ticket.subject,
     message,
   });
+  await persistTelegramRef("support_tickets", ticket.id, ref);
 
   revalidatePath("/support");
   revalidatePath("/admin");
@@ -414,13 +443,18 @@ export async function replySupportTicketAction(
   const supabase = await createServerSupabaseClient();
   const { data: ticket } = await supabase
     .from("support_tickets")
-    .select("id, ticket_code, subject, user_id")
+    .select(
+      "id, ticket_code, category, subject, user_id, telegram_chat_id, telegram_thread_id, telegram_message_id"
+    )
     .eq("id", ticketId)
     .eq("user_id", ctx.user.id)
     .maybeSingle();
 
   if (!ticket) {
-    return { ok: false, error: lang === "ar" ? "التذكرة غير موجودة." : "Ticket not found." };
+    return {
+      ok: false,
+      error: lang === "ar" ? "التذكرة غير موجودة." : "Ticket not found.",
+    };
   }
 
   const { error } = await supabase.from("support_messages").insert({
@@ -439,13 +473,22 @@ export async function replySupportTicketAction(
     .update({ status: "open", updated_at: new Date().toISOString() })
     .eq("id", ticket.id);
 
-  await notifyAdminNewTicket({
+  const ref = await notifyAdminCustomerTicketReply({
     ticketCode: ticket.ticket_code,
     userEmail: ctx.profile.email,
-    category: "customer_reply",
+    category: ticket.category,
     subject: ticket.subject,
     message: cleanMsg,
+    existingRef: {
+      chatId: ticket.telegram_chat_id,
+      threadId: ticket.telegram_thread_id,
+      messageId: ticket.telegram_message_id,
+    },
   });
+
+  if (ref && !ticket.telegram_message_id) {
+    await persistTelegramRef("support_tickets", ticket.id, ref);
+  }
 
   revalidatePath("/support");
   revalidatePath("/admin");
