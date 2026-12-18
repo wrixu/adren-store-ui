@@ -2,10 +2,10 @@
 
 import React, { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, CheckCircle2, KeyRound, Loader2, ShieldAlert, ShieldCheck } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, ArrowUpRight, CheckCircle2, KeyRound, Loader2, ShieldAlert, ShieldCheck } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 import { useStore } from "@/context/StoreContext";
-import { StoreShell } from "@/components/layout/StoreShell";
 
 export function AdminSecurityClient({
   hasVerifiedTotp,
@@ -91,20 +91,20 @@ export function AdminSecurityClient({
   };
 
   return (
-    <StoreShell>
-      <div className="max-w-lg mx-auto py-6 space-y-5">
-        <div className="rounded-2xl border border-white/12 bg-[#0B0B0F] p-6 space-y-5">
+    <div className="min-h-dvh bg-[#0B0F17] text-[#E5EDF7] px-4 py-10 flex items-center justify-center">
+      <div className="w-full max-w-lg space-y-5">
+        <div className="rounded-2xl border border-[#243044] bg-[#111827] p-6 space-y-5 shadow-2xl">
           <div className="flex items-start gap-3">
             <div className="w-11 h-11 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center shrink-0">
               <ShieldCheck className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="text-lg font-bold text-white">
+              <h1 className="text-lg font-bold text-[#E5EDF7]">
                 {isAr
                   ? "حماية لوحة الإدارة — التحقق الثنائي 2FA"
                   : "Admin Security Gate (TOTP 2FA)"}
               </h1>
-              <p className="text-xs text-zinc-400 mt-0.5 leading-relaxed">
+              <p className="text-[13px] text-[#94A3B8] mt-1 leading-relaxed">
                 {isAr
                   ? "يتطلب الوصول إلى /admin وتنفيذ العمليات المالية والموافقات جلسة موثّقة بالتحقق الثنائي."
                   : "Accessing /admin and executing financial approvals requires an AAL2 verified authenticator session."}
@@ -113,8 +113,8 @@ export function AdminSecurityClient({
           </div>
 
           {currentAal === "aal2" && hasVerifiedTotp ? (
-            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 space-y-3">
-              <div className="flex items-center gap-2 text-xs font-semibold text-emerald-300">
+            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/12 p-4 space-y-3">
+              <div className="flex items-center gap-2 text-[13px] font-semibold text-emerald-300">
                 <CheckCircle2 className="w-4 h-4" />
                 <span>
                   {isAr
@@ -125,7 +125,7 @@ export function AdminSecurityClient({
               <button
                 type="button"
                 onClick={() => router.push("/admin")}
-                className="w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#050507] py-2.5 text-xs font-bold inline-flex items-center justify-center gap-2"
+                className="w-full rounded-xl bg-emerald-500 hover:bg-emerald-600 text-[#052E16] py-2.5 text-[13px] font-bold inline-flex items-center justify-center gap-2 transition-colors"
               >
                 <span>{isAr ? "الدخول إلى لوحة الإدارة" : "Enter Admin Dashboard"}</span>
                 <ArrowRight className="w-4 h-4" />
@@ -134,13 +134,13 @@ export function AdminSecurityClient({
           ) : hasVerifiedTotp ? (
             <form onSubmit={handleVerifyCode} className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-medium text-zinc-300 block">
+                <label className="text-[13px] font-medium text-[#E5EDF7] block">
                   {isAr
                     ? "أدخل الرمز المكون من 6 أرقام من تطبيق المصادقة (Google Authenticator / Authy)"
                     : "Enter 6-digit code from your Authenticator App"}
                 </label>
                 <div className="relative">
-                  <KeyRound className="w-4 h-4 text-zinc-500 absolute top-1/2 -translate-y-1/2 start-3.5" />
+                  <KeyRound className="w-4 h-4 text-[#64748B] absolute top-1/2 -translate-y-1/2 start-3.5" />
                   <input
                     type="text"
                     inputMode="numeric"
@@ -150,13 +150,13 @@ export function AdminSecurityClient({
                     value={code}
                     onChange={(e) => setCode(e.target.value)}
                     placeholder="123456"
-                    className="w-full rounded-xl border border-white/12 bg-[#050507] ps-10 pe-4 py-3 text-base font-mono tracking-[0.35em] text-white outline-none focus:border-emerald-500"
+                    className="w-full rounded-xl border border-[#243044] bg-[#182234] ps-10 pe-4 py-3 text-base font-mono tracking-[0.35em] text-[#E5EDF7] outline-none focus:border-emerald-500"
                   />
                 </div>
               </div>
 
               {errorMsg && (
-                <p className="text-xs text-rose-400 flex items-center gap-1.5">
+                <p className="text-[13px] text-rose-400 flex items-center gap-1.5">
                   <ShieldAlert className="w-4 h-4 shrink-0" />
                   <span>{errorMsg}</span>
                 </p>
@@ -165,7 +165,7 @@ export function AdminSecurityClient({
               <button
                 type="submit"
                 disabled={verifying}
-                className="w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#050507] py-3 text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+                className="w-full rounded-xl bg-emerald-500 hover:bg-emerald-600 text-[#052E16] py-3 text-[13px] sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
               >
                 {verifying && <Loader2 className="w-4 h-4 animate-spin" />}
                 <span>{isAr ? "تحقق وافتح لوحة الإدارة" : "Verify & Unlock /admin"}</span>
@@ -178,7 +178,7 @@ export function AdminSecurityClient({
                   type="button"
                   disabled={enrolling}
                   onClick={handleStartEnroll}
-                  className="w-full rounded-xl bg-white hover:bg-emerald-400 text-[#050507] py-3 text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+                  className="w-full rounded-xl bg-emerald-500 hover:bg-emerald-600 text-[#052E16] py-3 text-[13px] sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
                 >
                   {enrolling && <Loader2 className="w-4 h-4 animate-spin" />}
                   <span>
@@ -189,8 +189,8 @@ export function AdminSecurityClient({
                 </button>
               ) : (
                 <form onSubmit={handleVerifyCode} className="space-y-4">
-                  <div className="rounded-2xl border border-white/10 bg-[#050507] p-4 flex flex-col items-center gap-3 text-center">
-                    <p className="text-xs text-zinc-300">
+                  <div className="rounded-2xl border border-[#243044] bg-[#182234] p-4 flex flex-col items-center gap-3 text-center">
+                    <p className="text-[13px] text-[#E5EDF7]">
                       {isAr
                         ? "امسح رمز QR بتطبيق Google Authenticator أو أدخل المفتاح يدوياً:"
                         : "Scan this QR code in Google Authenticator or enter the key manually:"}
@@ -207,7 +207,7 @@ export function AdminSecurityClient({
                     {manualSecret && (
                       <code
                         dir="ltr"
-                        className="font-mono text-[11px] bg-[#0B0B0F] border border-white/10 rounded-lg px-3 py-1.5 text-emerald-300 select-all"
+                        className="font-mono text-[12px] bg-[#111827] border border-[#243044] rounded-lg px-3 py-1.5 text-emerald-300 select-all"
                       >
                         {manualSecret}
                       </code>
@@ -215,7 +215,7 @@ export function AdminSecurityClient({
                   </div>
 
                   <div className="space-y-1.5">
-                    <label className="text-xs font-medium text-zinc-300 block">
+                    <label className="text-[13px] font-medium text-[#E5EDF7] block">
                       {isAr
                         ? "أدخل رمز التأكيد (6 أرقام)"
                         : "Enter 6-digit verification code"}
@@ -229,12 +229,12 @@ export function AdminSecurityClient({
                       value={code}
                       onChange={(e) => setCode(e.target.value)}
                       placeholder="123456"
-                      className="w-full rounded-xl border border-white/12 bg-[#050507] px-4 py-3 text-base font-mono tracking-[0.35em] text-center text-white outline-none focus:border-emerald-500"
+                      className="w-full rounded-xl border border-[#243044] bg-[#182234] px-4 py-3 text-base font-mono tracking-[0.35em] text-center text-[#E5EDF7] outline-none focus:border-emerald-500"
                     />
                   </div>
 
                   {errorMsg && (
-                    <p className="text-xs text-rose-400 flex items-center gap-1.5">
+                    <p className="text-[13px] text-rose-400 flex items-center gap-1.5">
                       <ShieldAlert className="w-4 h-4 shrink-0" />
                       <span>{errorMsg}</span>
                     </p>
@@ -243,7 +243,7 @@ export function AdminSecurityClient({
                   <button
                     type="submit"
                     disabled={verifying}
-                    className="w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#050507] py-3 text-xs sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
+                    className="w-full rounded-xl bg-emerald-500 hover:bg-emerald-600 text-[#052E16] py-3 text-[13px] sm:text-sm font-bold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
                   >
                     {verifying && <Loader2 className="w-4 h-4 animate-spin" />}
                     <span>
@@ -256,8 +256,18 @@ export function AdminSecurityClient({
               )}
             </div>
           )}
+
+          <div className="pt-2 border-t border-[#243044] flex justify-end">
+            <Link
+              href="/"
+              className="text-[13px] text-[#94A3B8] hover:text-[#E5EDF7] inline-flex items-center gap-1 transition-colors"
+            >
+              <span>{isAr ? "العودة للمتجر" : "Back to Store"}</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
         </div>
       </div>
-    </StoreShell>
+    </div>
   );
 }

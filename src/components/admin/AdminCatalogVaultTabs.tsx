@@ -1,32 +1,40 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Box,
   CheckCircle2,
-  FolderPlus,
-  ImagePlus,
+  ChevronDown,
+  ChevronUp,
+  Edit3,
+  FolderCog,
   KeyRound,
   Loader2,
   PackagePlus,
   Plus,
   Search,
+  Sparkles,
   Trash2,
-  Zap,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
 import {
-  BulkEpinCatalogPickerModal,
-  type PickedBulkEpinOffer,
-} from "@/components/admin/BulkEpinCatalogPickerModal";
-import { SupplierHealthBanner } from "@/components/admin/SupplierHealthBanner";
+  ADMIN_BTN_PRIMARY_CLS,
+  ADMIN_BTN_SECONDARY_CLS,
+  ADMIN_CARD_CLS,
+  ADMIN_INPUT_CLS,
+  ADMIN_SUBCARD_CLS,
+  AdminDrawer,
+} from "@/components/admin/AdminUi";
+import {
+  CategoriesManagerModal,
+  PackageDrawer,
+  ProductDrawer,
+} from "@/components/admin/AdminCatalogDrawers";
+import { SupplierHealthPill } from "@/components/admin/SupplierHealthBanner";
 import {
   adminBulkAddCodesAction,
   adminRevokeDigitalCodeAction,
-  adminUploadProductImageAction,
-  adminUpsertCategoryAction,
-  adminUpsertPackageAction,
   adminUpsertProductAction,
 } from "@/lib/actions/admin";
 import type {
@@ -35,259 +43,104 @@ import type {
   AdminProductItem,
   BulkEpinHealthInfo,
 } from "@/lib/data/admin";
-import type { SupplierMetaConfig } from "@/lib/suppliers/types";
-import type {
-  DeliveryType,
-  FulfillmentMode,
-  ProductCustomField,
-  StoreCategory,
-} from "@/types/store";
+import type { StoreCategory } from "@/types/store";
 
 export function AdminCatalogTab({
   categories,
   products,
   supplierHealth,
-  webhookSecretConfigured = false,
 }: {
   categories: StoreCategory[];
   products: AdminProductItem[];
   supplierHealth?: BulkEpinHealthInfo;
-  webhookSecretConfigured?: boolean;
 }) {
   const router = useRouter();
   const { lang, showToast } = useStore();
   const isAr = lang === "ar";
 
-  // Category Form State
-  const [catSlug, setCatSlug] = useState("");
-  const [catAr, setCatAr] = useState("");
-  const [catEn, setCatEn] = useState("");
-  const [catSort, setCatSort] = useState("10");
-  const [savingCat, setSavingCat] = useState(false);
-
-  // Product Form State
-  const [editingProdId, setEditingProdId] = useState<string>("");
-  const [prodSlug, setProdSlug] = useState("");
-  const [prodCatId, setProdCatId] = useState(categories[0]?.id || "");
-  const [prodAr, setProdAr] = useState("");
-  const [prodEn, setProdEn] = useState("");
-  const [prodBrand, setProdBrand] = useState("");
-  const [prodSubAr, setProdSubAr] = useState("");
-  const [prodSubEn, setProdSubEn] = useState("");
-  const [prodDelivery, setProdDelivery] = useState<DeliveryType>("id_topup");
-  const [prodSpeedAr, setProdSpeedAr] = useState("فوري");
-  const [prodSpeedEn, setProdSpeedEn] = useState("Instant");
-  const [prodImageUrl, setProdImageUrl] = useState("");
-  const [prodAccent, setProdAccent] = useState("#10B981");
-  const [prodFieldsJson, setProdFieldsJson] = useState(
-    '[{"key":"player_id","label_ar":"معرّف اللاعب (Player ID)","label_en":"Player ID","placeholder":"5148920341","required":true,"type":"text"}]'
+  const [search, setSearch] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const [expandedProductIds, setExpandedProductIds] = useState<
+    Record<string, boolean>
+  >(() =>
+    products[0] ? { [products[0].id]: true } : {}
   );
-  const [prodFeatured, setProdFeatured] = useState(false);
-  const [prodBestSeller, setProdBestSeller] = useState(false);
-  const [prodActive, setProdActive] = useState(true);
-  const [uploadingImg, setUploadingImg] = useState(false);
-  const [savingProd, setSavingProd] = useState(false);
+  const [togglingProdId, setTogglingProdId] = useState<string | null>(null);
 
-  // Package Form State
-  const [pkgProductId, setPkgProductId] = useState(products[0]?.id || "");
-  const [editingPkgId, setEditingPkgId] = useState("");
-  const [pkgSlug, setPkgSlug] = useState("");
-  const [pkgAr, setPkgAr] = useState("");
-  const [pkgEn, setPkgEn] = useState("");
-  const [pkgCost, setPkgCost] = useState("8.50");
-  const [pkgPrice, setPkgPrice] = useState("9.95");
-  const [pkgSilver, setPkgSilver] = useState("");
-  const [pkgNoir, setPkgNoir] = useState("");
-  const [pkgStock, setPkgStock] = useState("50");
-  const [pkgLowThreshold, setPkgLowThreshold] = useState("5");
-  const [pkgPopular, setPkgPopular] = useState(false);
-  const [pkgActive, setPkgActive] = useState(true);
-  const [pkgFulfillmentMode, setPkgFulfillmentMode] =
-    useState<FulfillmentMode>("manual");
-  const [pkgSupplierProvider, setPkgSupplierProvider] = useState("bulkepin");
-  const [pkgSupplierProductId, setPkgSupplierProductId] = useState("");
-  const [pkgMaxCostUsd, setPkgMaxCostUsd] = useState("");
-  const [pkgAutoFallback, setPkgAutoFallback] = useState(true);
-  const [pkgSupplierMetaJson, setPkgSupplierMetaJson] = useState(
-    '{\n  "kind": "topups"\n}'
+  // Modals / Slide-over Drawers state
+  const [categoriesModalOpen, setCategoriesModalOpen] = useState(false);
+  const [productDrawerOpen, setProductDrawerOpen] = useState(false);
+  const [editingProduct, setEditingProduct] =
+    useState<AdminProductItem | null>(null);
+  const [packageDrawerOpen, setPackageDrawerOpen] = useState(false);
+  const [editingPackage, setEditingPackage] =
+    useState<AdminPackageItem | null>(null);
+  const [defaultPackageProductId, setDefaultPackageProductId] = useState(
+    products[0]?.id || ""
   );
-  const [pickerOpen, setPickerOpen] = useState(false);
-  const [savingPkg, setSavingPkg] = useState(false);
 
-  const loadProductIntoForm = (p: AdminProductItem) => {
-    setEditingProdId(p.id);
-    setProdSlug(p.slug);
-    setProdCatId(p.category_id);
-    setProdAr(p.name_ar);
-    setProdEn(p.name_en);
-    setProdBrand(p.brand_tag);
-    setProdSubAr(p.subtitle_ar);
-    setProdSubEn(p.subtitle_en);
-    setProdDelivery(p.delivery_type);
-    setProdSpeedAr(p.delivery_speed_ar);
-    setProdSpeedEn(p.delivery_speed_en);
-    setProdImageUrl(p.image_url);
-    setProdAccent(p.accent_hex);
-    setProdFieldsJson(JSON.stringify(p.custom_fields || [], null, 2));
-    setProdFeatured(p.is_featured);
-    setProdBestSeller(p.is_best_seller);
-    setProdActive(p.is_active);
-  };
+  const categoryNameById = useMemo(
+    () =>
+      new Map(
+        categories.map((c) => [c.id, isAr ? c.name_ar : c.name_en])
+      ),
+    [categories, isAr]
+  );
 
-  const resetProductForm = () => {
-    setEditingProdId("");
-    setProdSlug("");
-    setProdAr("");
-    setProdEn("");
-    setProdBrand("");
-    setProdSubAr("");
-    setProdSubEn("");
-    setProdImageUrl("");
-    setProdFeatured(false);
-    setProdBestSeller(false);
-    setProdActive(true);
-  };
+  const productCountByCategory = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const p of products) {
+      counts.set(p.category_id, (counts.get(p.category_id) ?? 0) + 1);
+    }
+    return counts;
+  }, [products]);
 
-  const loadPackageIntoForm = (pkg: AdminPackageItem) => {
-    setPkgProductId(pkg.product_id);
-    setEditingPkgId(pkg.id);
-    setPkgSlug(pkg.slug);
-    setPkgAr(pkg.label_ar);
-    setPkgEn(pkg.label_en);
-    setPkgCost(String(pkg.cost_usd));
-    setPkgPrice(String(pkg.price_usd));
-    setPkgSilver(pkg.silver_price_usd ? String(pkg.silver_price_usd) : "");
-    setPkgNoir(pkg.noir_price_usd ? String(pkg.noir_price_usd) : "");
-    setPkgStock(String(pkg.manual_stock));
-    setPkgLowThreshold(String(pkg.low_stock_threshold));
-    setPkgPopular(pkg.is_popular);
-    setPkgActive(pkg.is_active);
-    setPkgFulfillmentMode(pkg.fulfillment_mode || "manual");
-    setPkgSupplierProvider(pkg.supplier_provider || "bulkepin");
-    setPkgSupplierProductId(pkg.supplier_product_id || "");
-    setPkgMaxCostUsd(
-      pkg.max_supplier_cost_usd !== null && pkg.max_supplier_cost_usd !== undefined
-        ? String(pkg.max_supplier_cost_usd)
-        : ""
-    );
-    setPkgAutoFallback(pkg.auto_fallback_to_manual !== false);
-    setPkgSupplierMetaJson(
-      JSON.stringify(pkg.supplier_meta || { kind: "topups" }, null, 2)
-    );
-  };
-
-  const handlePickedOffer = (picked: PickedBulkEpinOffer) => {
-    setPkgFulfillmentMode("supplier_api");
-    setPkgSupplierProvider("bulkepin");
-    setPkgSupplierProductId(picked.supplierProductId);
-    setPkgSupplierMetaJson(JSON.stringify(picked.supplierMeta, null, 2));
-    if (picked.costUsd > 0) {
-      setPkgCost(picked.costUsd.toFixed(4));
-      if (!pkgMaxCostUsd) {
-        setPkgMaxCostUsd((picked.costUsd * 1.05).toFixed(4));
+  const filteredProducts = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return products.filter((p) => {
+      if (categoryFilter !== "all" && p.category_id !== categoryFilter) {
+        return false;
       }
-    }
-    if (!pkgEn.trim()) setPkgEn(picked.offerName);
-    if (!pkgAr.trim()) setPkgAr(picked.offerName);
-    if (!pkgSlug.trim()) {
-      setPkgSlug(
-        picked.offerName
-          .toLowerCase()
-          .replace(/[^a-z0-9]+/g, "-")
-          .replace(/(^-|-$)/g, "")
-          .slice(0, 48)
+      if (!q) return true;
+      return (
+        p.name_ar.toLowerCase().includes(q) ||
+        p.name_en.toLowerCase().includes(q) ||
+        p.slug.toLowerCase().includes(q)
       );
-    }
-    showToast(
-      isAr
-        ? `تم ربط عرض Bulk Epin: ${picked.offerName}`
-        : `Mapped Bulk Epin offer: ${picked.offerName}`
-    );
+    });
+  }, [products, categoryFilter, search]);
+
+  const toggleExpand = (productId: string) => {
+    setExpandedProductIds((prev) => ({
+      ...prev,
+      [productId]: !prev[productId],
+    }));
   };
 
-  const handleSaveCategory = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSavingCat(true);
-    try {
-      const res = await adminUpsertCategoryAction(
-        {
-          slug: catSlug,
-          nameAr: catAr,
-          nameEn: catEn,
-          sortOrder: Number(catSort || 0),
-          isActive: true,
-        },
-        lang
-      );
-      if (!res.ok) {
-        showToast(res.error, "error");
-        return;
-      }
-      setCatSlug("");
-      setCatAr("");
-      setCatEn("");
-      router.refresh();
-      showToast(isAr ? "تم حفظ التصنيف" : "Category saved");
-    } finally {
-      setSavingCat(false);
-    }
-  };
-
-  const handleImageUpload = async (file: File | null) => {
-    if (!file) return;
-    setUploadingImg(true);
-    try {
-      const fd = new FormData();
-      fd.set("file", file);
-      const res = await adminUploadProductImageAction(fd, lang);
-      if (!res.ok) {
-        showToast(res.error, "error");
-        return;
-      }
-      setProdImageUrl(res.publicUrl);
-      showToast(isAr ? "تم رفع صورة المنتج" : "Product image uploaded");
-    } finally {
-      setUploadingImg(false);
-    }
-  };
-
-  const handleSaveProduct = async (e: React.FormEvent) => {
-    e.preventDefault();
-    let parsedFields: ProductCustomField[] = [];
-    try {
-      parsedFields = JSON.parse(prodFieldsJson || "[]");
-      if (!Array.isArray(parsedFields)) throw new Error("Must be array");
-    } catch {
-      showToast(
-        isAr ? "صيغة الحقول المخصصة JSON غير صالحة." : "Invalid custom fields JSON.",
-        "error"
-      );
-      return;
-    }
-
-    setSavingProd(true);
+  const handleToggleProductActive = async (prod: AdminProductItem) => {
+    setTogglingProdId(prod.id);
     try {
       const res = await adminUpsertProductAction(
         {
-          id: editingProdId || undefined,
-          slug: prodSlug,
-          categoryId: prodCatId,
-          nameAr: prodAr,
-          nameEn: prodEn,
-          brandTag: prodBrand,
-          subtitleAr: prodSubAr,
-          subtitleEn: prodSubEn,
-          deliveryType: prodDelivery,
-          deliverySpeedAr: prodSpeedAr,
-          deliverySpeedEn: prodSpeedEn,
-          imageUrl: prodImageUrl,
-          accentHex: prodAccent,
-          surfaceTint: "#121821",
-          customFields: parsedFields,
-          isFeatured: prodFeatured,
-          isBestSeller: prodBestSeller,
-          isActive: prodActive,
-          sortOrder: products.length + 1,
+          id: prod.id,
+          slug: prod.slug,
+          categoryId: prod.category_id,
+          nameAr: prod.name_ar,
+          nameEn: prod.name_en,
+          brandTag: prod.brand_tag || "ADREN",
+          subtitleAr: prod.subtitle_ar,
+          subtitleEn: prod.subtitle_en,
+          deliveryType: prod.delivery_type,
+          deliverySpeedAr: prod.delivery_speed_ar || "فوري",
+          deliverySpeedEn: prod.delivery_speed_en || "Instant",
+          imageUrl: prod.image_url,
+          accentHex: prod.accent_hex || "#10B981",
+          surfaceTint: prod.surface_tint || "#121821",
+          customFields: prod.custom_fields || [],
+          isFeatured: prod.is_featured,
+          isBestSeller: prod.is_best_seller,
+          isActive: !prod.is_active,
+          sortOrder: prod.sort_order,
         },
         lang
       );
@@ -295,753 +148,509 @@ export function AdminCatalogTab({
         showToast(res.error, "error");
         return;
       }
-      resetProductForm();
       router.refresh();
-      showToast(isAr ? "تم حفظ المنتج بنجاح" : "Product saved");
+      showToast(
+        !prod.is_active
+          ? isAr
+            ? "تم تفعيل المنتج"
+            : "Product activated"
+          : isAr
+            ? "تم إخفاء المنتج"
+            : "Product paused"
+      );
     } finally {
-      setSavingProd(false);
+      setTogglingProdId(null);
     }
   };
 
-  const handleSavePackage = async (e: React.FormEvent) => {
-    e.preventDefault();
-    let parsedSupplierMeta: SupplierMetaConfig = {};
-    if (pkgFulfillmentMode === "supplier_api") {
-      try {
-        parsedSupplierMeta = JSON.parse(pkgSupplierMetaJson || "{}") as SupplierMetaConfig;
-      } catch {
-        showToast(
-          isAr
-            ? "صيغة JSON في إعدادات المورد غير صحيحة"
-            : "Invalid supplier_meta JSON",
-          "error"
-        );
-        return;
-      }
-    }
+  const openAddProduct = () => {
+    setEditingProduct(null);
+    setProductDrawerOpen(true);
+  };
 
-    setSavingPkg(true);
-    try {
-      const res = await adminUpsertPackageAction(
-        {
-          id: editingPkgId || undefined,
-          productId: pkgProductId,
-          slug: pkgSlug,
-          labelAr: pkgAr,
-          labelEn: pkgEn,
-          priceUsd: Number(pkgPrice),
-          silverPriceUsd: pkgSilver ? Number(pkgSilver) : null,
-          noirPriceUsd: pkgNoir ? Number(pkgNoir) : null,
-          costUsd: Number(pkgCost || 0),
-          manualStock: Number(pkgStock || 0),
-          lowStockThreshold: Number(pkgLowThreshold || 5),
-          isPopular: pkgPopular,
-          isActive: pkgActive,
-          sortOrder: 1,
-          fulfillmentMode: pkgFulfillmentMode,
-          supplierProvider:
-            pkgFulfillmentMode === "supplier_api" ? pkgSupplierProvider : null,
-          supplierProductId:
-            pkgFulfillmentMode === "supplier_api" ? pkgSupplierProductId : null,
-          supplierMeta:
-            pkgFulfillmentMode === "supplier_api" ? parsedSupplierMeta : undefined,
-          maxSupplierCostUsd:
-            pkgFulfillmentMode === "supplier_api" && pkgMaxCostUsd
-              ? Number(pkgMaxCostUsd)
-              : null,
-          autoFallbackToManual: pkgAutoFallback,
-        },
-        lang
-      );
-      if (!res.ok) {
-        showToast(res.error, "error");
-        return;
-      }
-      setEditingPkgId("");
-      setPkgSlug("");
-      setPkgAr("");
-      setPkgEn("");
-      setPkgSupplierProductId("");
-      setPkgMaxCostUsd("");
-      router.refresh();
-      showToast(isAr ? "تم حفظ الباقة والأسعار" : "Package saved");
-    } finally {
-      setSavingPkg(false);
-    }
+  const openEditProduct = (prod: AdminProductItem) => {
+    setEditingProduct(prod);
+    setProductDrawerOpen(true);
+  };
+
+  const openAddPackage = (productId: string) => {
+    setEditingPackage(null);
+    setDefaultPackageProductId(productId);
+    setPackageDrawerOpen(true);
+  };
+
+  const openEditPackage = (pkg: AdminPackageItem) => {
+    setEditingPackage(pkg);
+    setDefaultPackageProductId(pkg.product_id);
+    setPackageDrawerOpen(true);
   };
 
   return (
-    <div className="space-y-6">
-      {supplierHealth && (
-        <SupplierHealthBanner
-          initialHealth={supplierHealth}
-          webhookSecretConfigured={webhookSecretConfigured}
-          lang={lang}
+    <div className="space-y-4">
+      {/* Compact Toolbar: Search + Supplier Status Pill + Categories + New Product */}
+      <div className={`${ADMIN_CARD_CLS} p-4 space-y-3.5`}>
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
+          <div className="relative flex-1 min-w-[220px]">
+            <Search className="w-4 h-4 text-[#64748B] absolute top-1/2 -translate-y-1/2 start-3.5" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={
+                isAr
+                  ? "بحث باسم المنتج أو slug..."
+                  : "Search product by Arabic/English name or slug..."
+              }
+              className={`${ADMIN_INPUT_CLS} ps-10`}
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {supplierHealth && (
+              <SupplierHealthPill initialHealth={supplierHealth} lang={lang} />
+            )}
+            <button
+              type="button"
+              onClick={() => setCategoriesModalOpen(true)}
+              className={ADMIN_BTN_SECONDARY_CLS}
+            >
+              <FolderCog className="w-4 h-4 text-emerald-400" />
+              <span>{isAr ? "إدارة التصنيفات" : "Categories"}</span>
+            </button>
+            <button
+              type="button"
+              onClick={openAddProduct}
+              className={ADMIN_BTN_PRIMARY_CLS}
+            >
+              <Plus className="w-4 h-4" />
+              <span>{isAr ? "منتج جديد" : "New Product"}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Category Filter Pills */}
+        <div className="flex flex-wrap gap-1.5 pt-1">
+          <button
+            type="button"
+            onClick={() => setCategoryFilter("all")}
+            className={`rounded-full border px-3 py-1 text-[12px] font-medium transition-colors ${
+              categoryFilter === "all"
+                ? "border-emerald-500/45 bg-emerald-500/15 text-emerald-300 font-semibold"
+                : "border-[#243044] bg-[#182234] text-[#94A3B8] hover:text-[#E5EDF7]"
+            }`}
+          >
+            {isAr ? "الكل" : "All"} ({products.length})
+          </button>
+          {categories.map((cat) => {
+            const count = productCountByCategory.get(cat.id) ?? 0;
+            const active = categoryFilter === cat.id;
+            return (
+              <button
+                key={cat.id}
+                type="button"
+                onClick={() => setCategoryFilter(cat.id)}
+                className={`rounded-full border px-3 py-1 text-[12px] font-medium transition-colors ${
+                  active
+                    ? "border-emerald-500/45 bg-emerald-500/15 text-emerald-300 font-semibold"
+                    : "border-[#243044] bg-[#182234] text-[#94A3B8] hover:text-[#E5EDF7]"
+                }`}
+              >
+                {isAr ? cat.name_ar : cat.name_en} ({count})
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Expandable Product List / Accordion */}
+      <div className="space-y-3">
+        {filteredProducts.length === 0 ? (
+          <div className={`${ADMIN_CARD_CLS} p-10 text-center space-y-3`}>
+            <p className="text-[14px] text-[#94A3B8]">
+              {isAr
+                ? "لا توجد منتجات مطابقة لبحثك."
+                : "No products match your filter."}
+            </p>
+            <button
+              type="button"
+              onClick={openAddProduct}
+              className={ADMIN_BTN_PRIMARY_CLS}
+            >
+              <Plus className="w-4 h-4" />
+              <span>{isAr ? "إضافة منتج جديد" : "Add Product"}</span>
+            </button>
+          </div>
+        ) : (
+          filteredProducts.map((prod) => {
+            const isExpanded = Boolean(expandedProductIds[prod.id]);
+            const hasApi = prod.packages.some(
+              (p) => p.fulfillment_mode === "supplier_api"
+            );
+            const hasVault = prod.packages.some(
+              (p) =>
+                p.fulfillment_mode === "vault" ||
+                (p.fulfillment_mode !== "supplier_api" &&
+                  prod.delivery_type === "digital_code")
+            );
+            const hasManual = prod.packages.some(
+              (p) =>
+                p.fulfillment_mode === "manual" &&
+                prod.delivery_type !== "digital_code"
+            );
+
+            return (
+              <div
+                key={prod.id}
+                className={`${ADMIN_CARD_CLS} overflow-hidden transition-colors`}
+              >
+                {/* Main Product Row */}
+                <div className="p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-11 h-11 rounded-xl border border-[#243044] bg-[#182234] flex items-center justify-center shrink-0 overflow-hidden">
+                      {prod.image_url ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={prod.image_url}
+                          alt={prod.name_en}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <Sparkles className="w-4 h-4 text-emerald-400" />
+                      )}
+                    </div>
+
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <h3 className="text-[14px] font-bold text-[#E5EDF7] truncate">
+                          {isAr ? prod.name_ar : prod.name_en}
+                        </h3>
+                        <span className="rounded-full border border-[#243044] bg-[#182234] px-2.5 py-0.5 text-[11px] font-medium text-[#94A3B8]">
+                          {categoryNameById.get(prod.category_id) || "—"}
+                        </span>
+                        {hasApi && (
+                          <span className="rounded-full border border-emerald-500/30 bg-emerald-500/12 px-2 py-0.5 text-[11px] font-semibold text-emerald-300">
+                            ⚡ Bulk Epin
+                          </span>
+                        )}
+                        {hasVault && (
+                          <span className="rounded-full border border-[#334155] bg-[#182234] px-2 py-0.5 text-[11px] font-medium text-[#E5EDF7]">
+                            {isAr ? "🔑 خزنة" : "🔑 Vault"}
+                          </span>
+                        )}
+                        {hasManual && (
+                          <span className="rounded-full border border-[#243044] bg-[#182234] px-2 py-0.5 text-[11px] font-medium text-[#94A3B8]">
+                            {isAr ? "✋ يدوي" : "✋ Manual"}
+                          </span>
+                        )}
+                      </div>
+                      <p dir="ltr" className="text-[12px] text-[#94A3B8] truncate">
+                        {isAr ? prod.name_en : prod.name_ar} · {prod.slug}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Row Actions */}
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      disabled={togglingProdId === prod.id}
+                      onClick={() => void handleToggleProductActive(prod)}
+                      className={`rounded-xl border px-3 py-1.5 text-[12px] font-semibold transition-colors ${
+                        prod.is_active
+                          ? "border-emerald-500/35 bg-emerald-500/12 text-emerald-300 hover:bg-emerald-500/20"
+                          : "border-[#334155] bg-[#182234] text-[#94A3B8] hover:text-[#E5EDF7]"
+                      }`}
+                    >
+                      {togglingProdId === prod.id
+                        ? "..."
+                        : prod.is_active
+                          ? isAr
+                            ? "مفعّل"
+                            : "Active"
+                          : isAr
+                            ? "معطّل"
+                            : "Hidden"}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => toggleExpand(prod.id)}
+                      className={ADMIN_BTN_SECONDARY_CLS}
+                    >
+                      <span>
+                        {isAr
+                          ? `الباقات (${prod.packages.length})`
+                          : `Packages (${prod.packages.length})`}
+                      </span>
+                      {isExpanded ? (
+                        <ChevronUp className="w-4 h-4 text-emerald-400" />
+                      ) : (
+                        <ChevronDown className="w-4 h-4 text-[#94A3B8]" />
+                      )}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => openAddPackage(prod.id)}
+                      className="rounded-xl border border-emerald-500/35 bg-emerald-500/12 hover:bg-emerald-500/20 text-emerald-300 px-3 py-2 text-[13px] font-semibold inline-flex items-center gap-1 transition-colors"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>{isAr ? "باقة" : "Package"}</span>
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => openEditProduct(prod)}
+                      className={ADMIN_BTN_SECONDARY_CLS}
+                    >
+                      <Edit3 className="w-3.5 h-3.5" />
+                      <span>{isAr ? "تعديل" : "Edit"}</span>
+                    </button>
+                  </div>
+                </div>
+
+                {/* Expanded Inline Packages Sub-Table */}
+                {isExpanded && (
+                  <div className="border-t border-[#243044] bg-[#0B0F17]/60 px-4 py-3">
+                    {prod.packages.length === 0 ? (
+                      <div className="py-4 text-center text-[13px] text-[#94A3B8] flex items-center justify-center gap-3">
+                        <span>
+                          {isAr
+                            ? "لا توجد باقات مضافة لهذا المنتج بعد."
+                            : "No packages yet for this product."}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => openAddPackage(prod.id)}
+                          className="text-emerald-400 hover:underline font-semibold"
+                        >
+                          {isAr ? "+ إضافة أول باقة" : "+ Add first package"}
+                        </button>
+                      </div>
+                    ) : (
+                      <>
+                        {/* Desktop Table */}
+                        <div className="hidden md:block overflow-x-auto">
+                          <table className="w-full text-[13px]">
+                            <thead>
+                              <tr className="text-[#94A3B8] border-b border-[#243044]">
+                                <th className="py-2 px-3 text-start font-semibold">
+                                  {isAr ? "الباقة" : "Package"}
+                                </th>
+                                <th className="py-2 px-3 text-start font-semibold">
+                                  {isAr ? "التكلفة ($)" : "Cost ($)"}
+                                </th>
+                                <th className="py-2 px-3 text-start font-semibold">
+                                  {isAr ? "سعر البيع ($)" : "Price ($)"}
+                                </th>
+                                <th className="py-2 px-3 text-start font-semibold">
+                                  {isAr ? "صافي الربح" : "Net Profit"}
+                                </th>
+                                <th className="py-2 px-3 text-start font-semibold">
+                                  {isAr ? "التنفيذ" : "Fulfillment"}
+                                </th>
+                                <th className="py-2 px-3 text-end font-semibold">
+                                  {isAr ? "إجراء" : "Action"}
+                                </th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-[#243044]/70">
+                              {prod.packages.map((pkg) => {
+                                const isApi =
+                                  pkg.fulfillment_mode === "supplier_api";
+                                const isVault =
+                                  pkg.fulfillment_mode === "vault" ||
+                                  (!isApi && prod.delivery_type === "digital_code");
+                                const profit = pkg.price_usd - pkg.cost_usd;
+                                const pct =
+                                  pkg.cost_usd > 0
+                                    ? (profit / pkg.cost_usd) * 100
+                                    : 0;
+
+                                return (
+                                  <tr
+                                    key={pkg.id}
+                                    className="hover:bg-[#111827]/70 transition-colors"
+                                  >
+                                    <td className="py-2.5 px-3">
+                                      <div className="flex items-center gap-2">
+                                        <span className="font-semibold text-[#E5EDF7]">
+                                          {isAr ? pkg.label_ar : pkg.label_en}
+                                        </span>
+                                        {!pkg.is_active && (
+                                          <span className="text-[11px] text-rose-400">
+                                            ({isAr ? "معطّلة" : "Off"})
+                                          </span>
+                                        )}
+                                      </div>
+                                      <span
+                                        dir="ltr"
+                                        className="block text-[11px] text-[#64748B]"
+                                      >
+                                        {isAr ? pkg.label_en : pkg.label_ar}
+                                      </span>
+                                    </td>
+                                    <td
+                                      dir="ltr"
+                                      className="py-2.5 px-3 font-mono text-[#94A3B8] tabular-nums"
+                                    >
+                                      ${pkg.cost_usd.toFixed(4)}
+                                    </td>
+                                    <td
+                                      dir="ltr"
+                                      className="py-2.5 px-3 font-mono font-bold text-[#E5EDF7] tabular-nums"
+                                    >
+                                      ${pkg.price_usd.toFixed(2)}
+                                    </td>
+                                    <td dir="ltr" className="py-2.5 px-3 font-mono tabular-nums">
+                                      <span
+                                        className={`font-semibold ${
+                                          profit > 0
+                                            ? "text-emerald-400"
+                                            : "text-rose-400"
+                                        }`}
+                                      >
+                                        {profit >= 0 ? "+" : ""}$
+                                        {profit.toFixed(2)} ({pct >= 0 ? "+" : ""}
+                                        {pct.toFixed(1)}%)
+                                      </span>
+                                    </td>
+                                    <td className="py-2.5 px-3">
+                                      {isApi ? (
+                                        <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-300">
+                                          ⚡ Bulk Epin
+                                        </span>
+                                      ) : isVault ? (
+                                        <span className="inline-flex items-center gap-1 rounded-full border border-[#334155] bg-[#182234] px-2.5 py-0.5 text-[11px] font-medium text-[#E5EDF7]">
+                                          🔑{" "}
+                                          {isAr
+                                            ? `خزنة (${pkg.available_codes_count} متاح)`
+                                            : `Vault (${pkg.available_codes_count})`}
+                                        </span>
+                                      ) : (
+                                        <span className="inline-flex items-center gap-1 rounded-full border border-[#243044] bg-[#182234] px-2.5 py-0.5 text-[11px] font-medium text-[#94A3B8]">
+                                          ✋{" "}
+                                          {isAr
+                                            ? `يدوي (${pkg.manual_stock})`
+                                            : `Manual (${pkg.manual_stock})`}
+                                        </span>
+                                      )}
+                                    </td>
+                                    <td className="py-2.5 px-3 text-end">
+                                      <button
+                                        type="button"
+                                        onClick={() => openEditPackage(pkg)}
+                                        className="rounded-lg border border-[#334155] bg-[#182234] hover:bg-[#1E293B] px-3 py-1.5 text-[12px] font-semibold text-[#E5EDF7] transition-colors"
+                                      >
+                                        {isAr ? "تعديل" : "Edit"}
+                                      </button>
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+
+                        {/* Mobile Sub-Cards (Zero horizontal overflow on 375px) */}
+                        <div className="md:hidden space-y-2">
+                          {prod.packages.map((pkg) => {
+                            const isApi =
+                              pkg.fulfillment_mode === "supplier_api";
+                            const isVault =
+                              pkg.fulfillment_mode === "vault" ||
+                              (!isApi && prod.delivery_type === "digital_code");
+                            const profit = pkg.price_usd - pkg.cost_usd;
+                            const pct =
+                              pkg.cost_usd > 0
+                                ? (profit / pkg.cost_usd) * 100
+                                : 0;
+
+                            return (
+                              <div
+                                key={pkg.id}
+                                className="rounded-xl border border-[#243044] bg-[#111827] p-3 space-y-2"
+                              >
+                                <div className="flex items-start justify-between gap-2">
+                                  <div>
+                                    <p className="text-[13px] font-bold text-[#E5EDF7]">
+                                      {isAr ? pkg.label_ar : pkg.label_en}
+                                    </p>
+                                    <p className="text-[11px] text-[#94A3B8]">
+                                      {isApi
+                                        ? "⚡ Bulk Epin"
+                                        : isVault
+                                          ? `🔑 ${isAr ? "خزنة" : "Vault"} (${pkg.available_codes_count})`
+                                          : `✋ ${isAr ? "يدوي" : "Manual"} (${pkg.manual_stock})`}
+                                    </p>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => openEditPackage(pkg)}
+                                    className="rounded-lg border border-[#334155] bg-[#182234] px-2.5 py-1 text-[12px] font-semibold text-[#E5EDF7]"
+                                  >
+                                    {isAr ? "تعديل" : "Edit"}
+                                  </button>
+                                </div>
+                                <div className="flex items-center justify-between text-[12px] font-mono tabular-nums pt-1 border-t border-[#243044]">
+                                  <span className="text-[#94A3B8]" dir="ltr">
+                                    C:${pkg.cost_usd.toFixed(2)} → S:$
+                                    {pkg.price_usd.toFixed(2)}
+                                  </span>
+                                  <span
+                                    dir="ltr"
+                                    className={`font-semibold ${
+                                      profit > 0
+                                        ? "text-emerald-400"
+                                        : "text-rose-400"
+                                    }`}
+                                  >
+                                    {profit >= 0 ? "+" : ""}$
+                                    {profit.toFixed(2)} ({pct.toFixed(1)}%)
+                                  </span>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })
+        )}
+      </div>
+
+      {/* Modals & Drawers */}
+      <CategoriesManagerModal
+        open={categoriesModalOpen}
+        onClose={() => setCategoriesModalOpen(false)}
+        categories={categories}
+      />
+
+      {productDrawerOpen && (
+        <ProductDrawer
+          key={editingProduct?.id || "new-product"}
+          open={productDrawerOpen}
+          onClose={() => setProductDrawerOpen(false)}
+          product={editingProduct}
+          categories={categories}
+          nextSortOrder={products.length + 1}
         />
       )}
 
-      {/* Categories Quick Row + Creator */}
-      <div className="rounded-2xl border border-white/[0.09] bg-[#0B0B0F] p-5 space-y-4">
-        <div className="flex items-center gap-2">
-          <FolderPlus className="w-4 h-4 text-emerald-400" />
-          <h2 className="text-sm font-bold">
-            {isAr ? "التصنيفات" : "Categories"} ({categories.length})
-          </h2>
-        </div>
-
-        <div className="flex flex-wrap gap-2">
-          {categories.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              onClick={async () => {
-                await adminUpsertCategoryAction(
-                  {
-                    id: c.id,
-                    slug: c.slug,
-                    nameAr: c.name_ar,
-                    nameEn: c.name_en,
-                    sortOrder: c.sort_order,
-                    isActive: !c.is_active,
-                  },
-                  lang
-                );
-                router.refresh();
-              }}
-              className={`rounded-full border px-3 py-1 text-xs transition-colors ${
-                c.is_active
-                  ? "border-emerald-500/35 bg-emerald-500/10 text-emerald-300"
-                  : "border-zinc-700 bg-zinc-900 text-zinc-500 line-through"
-              }`}
-            >
-              {isAr ? c.name_ar : c.name_en} ({c.slug})
-            </button>
-          ))}
-        </div>
-
-        <form
-          onSubmit={handleSaveCategory}
-          className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 pt-2 border-t border-white/[0.07]"
-        >
-          <input
-            type="text"
-            required
-            dir="ltr"
-            value={catSlug}
-            onChange={(e) => setCatSlug(e.target.value)}
-            placeholder="slug (e.g. subscriptions)"
-            className="rounded-xl border border-white/10 bg-[#050507] px-3 py-2 text-xs text-white"
-          />
-          <input
-            type="text"
-            required
-            value={catAr}
-            onChange={(e) => setCatAr(e.target.value)}
-            placeholder={isAr ? "الاسم بالعربية" : "Arabic Name"}
-            className="rounded-xl border border-white/10 bg-[#050507] px-3 py-2 text-xs text-white"
-          />
-          <input
-            type="text"
-            required
-            dir="ltr"
-            value={catEn}
-            onChange={(e) => setCatEn(e.target.value)}
-            placeholder="English Name"
-            className="rounded-xl border border-white/10 bg-[#050507] px-3 py-2 text-xs text-white"
-          />
-          <div className="flex gap-2">
-            <input
-              type="number"
-              value={catSort}
-              onChange={(e) => setCatSort(e.target.value)}
-              className="w-16 rounded-xl border border-white/10 bg-[#050507] px-2 py-2 text-xs text-white"
-            />
-            <button
-              type="submit"
-              disabled={savingCat}
-              className="flex-1 rounded-xl bg-white hover:bg-emerald-400 text-[#050507] text-xs font-bold py-2 px-3 transition-colors"
-            >
-              {savingCat ? "..." : isAr ? "إضافة تصنيف" : "Add Category"}
-            </button>
-          </div>
-        </form>
-      </div>
-
-      {/* Product Editor + Existing Products */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <form
-          onSubmit={handleSaveProduct}
-          className="lg:col-span-5 rounded-2xl border border-white/[0.09] bg-[#0B0B0F] p-5 space-y-3 self-start"
-        >
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-bold flex items-center gap-2">
-              <PackagePlus className="w-4 h-4 text-emerald-400" />
-              <span>
-                {editingProdId
-                  ? isAr
-                    ? "تعديل المنتج"
-                    : "Edit Product"
-                  : isAr
-                  ? "إضافة منتج جديد"
-                  : "Create Product"}
-              </span>
-            </h3>
-            {editingProdId && (
-              <button
-                type="button"
-                onClick={resetProductForm}
-                className="text-[11px] text-zinc-400 hover:text-white underline"
-              >
-                {isAr ? "منتج جديد" : "Reset"}
-              </button>
-            )}
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <input
-              type="text"
-              required
-              dir="ltr"
-              value={prodSlug}
-              onChange={(e) => setProdSlug(e.target.value)}
-              placeholder="slug (pubg-uc)"
-              className="rounded-xl border border-white/10 bg-[#050507] px-3 py-2 text-xs text-white"
-            />
-            <select
-              value={prodCatId}
-              onChange={(e) => setProdCatId(e.target.value)}
-              className="rounded-xl border border-white/10 bg-[#050507] px-3 py-2 text-xs text-white"
-            >
-              {categories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {isAr ? c.name_ar : c.name_en}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <input
-              type="text"
-              required
-              value={prodAr}
-              onChange={(e) => setProdAr(e.target.value)}
-              placeholder={isAr ? "الاسم عربي" : "Arabic Name"}
-              className="rounded-xl border border-white/10 bg-[#050507] px-3 py-2 text-xs text-white"
-            />
-            <input
-              type="text"
-              required
-              dir="ltr"
-              value={prodEn}
-              onChange={(e) => setProdEn(e.target.value)}
-              placeholder="English Name"
-              className="rounded-xl border border-white/10 bg-[#050507] px-3 py-2 text-xs text-white"
-            />
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <input
-              type="text"
-              required
-              dir="ltr"
-              value={prodBrand}
-              onChange={(e) => setProdBrand(e.target.value)}
-              placeholder="BRAND TAG"
-              className="rounded-xl border border-white/10 bg-[#050507] px-3 py-2 text-xs text-white"
-            />
-            <select
-              value={prodDelivery}
-              onChange={(e) => setProdDelivery(e.target.value as DeliveryType)}
-              className="rounded-xl border border-white/10 bg-[#050507] px-3 py-2 text-xs text-white"
-            >
-              <option value="id_topup">id_topup (Manual/Direct)</option>
-              <option value="digital_code">digital_code (Auto Vault)</option>
-              <option value="external_api">external_api (Supplier API)</option>
-            </select>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <input
-              type="text"
-              value={prodSubAr}
-              onChange={(e) => setProdSubAr(e.target.value)}
-              placeholder={isAr ? "وصف مختصر عربي" : "Subtitle AR"}
-              className="rounded-xl border border-white/10 bg-[#050507] px-3 py-2 text-xs text-white"
-            />
-            <input
-              type="text"
-              dir="ltr"
-              value={prodSubEn}
-              onChange={(e) => setProdSubEn(e.target.value)}
-              placeholder="Subtitle EN"
-              className="rounded-xl border border-white/10 bg-[#050507] px-3 py-2 text-xs text-white"
-            />
-          </div>
-
-          <div className="flex gap-2">
-            <input
-              type="text"
-              dir="ltr"
-              value={prodImageUrl}
-              onChange={(e) => setProdImageUrl(e.target.value)}
-              placeholder="Image URL or upload"
-              className="flex-1 rounded-xl border border-white/10 bg-[#050507] px-3 py-2 text-xs text-white"
-            />
-            <label className="rounded-xl border border-white/12 bg-white/[0.05] hover:bg-white/10 px-3 py-2 text-xs cursor-pointer inline-flex items-center gap-1 shrink-0">
-              {uploadingImg ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <ImagePlus className="w-3.5 h-3.5 text-emerald-400" />
-              )}
-              <span>{isAr ? "رفع" : "Upload"}</span>
-              <input
-                type="file"
-                accept="image/png,image/jpeg,image/webp,image/svg+xml"
-                className="sr-only"
-                onChange={(e) => handleImageUpload(e.target.files?.[0] || null)}
-              />
-            </label>
-          </div>
-
-          <div className="space-y-1">
-            <label className="text-[11px] text-zinc-400 block">
-              {isAr ? "الحقول المخصصة (JSON)" : "Custom Input Fields (JSON)"}
-            </label>
-            <textarea
-              rows={3}
-              dir="ltr"
-              value={prodFieldsJson}
-              onChange={(e) => setProdFieldsJson(e.target.value)}
-              className="w-full rounded-xl border border-white/10 bg-[#050507] p-2.5 text-[11px] font-mono text-zinc-200"
-            />
-          </div>
-
-          <div className="flex flex-wrap gap-3 text-xs text-zinc-300">
-            <label className="inline-flex items-center gap-1.5">
-              <input
-                type="checkbox"
-                checked={prodActive}
-                onChange={(e) => setProdActive(e.target.checked)}
-              />
-              <span>{isAr ? "مفعّل" : "Active"}</span>
-            </label>
-            <label className="inline-flex items-center gap-1.5">
-              <input
-                type="checkbox"
-                checked={prodFeatured}
-                onChange={(e) => setProdFeatured(e.target.checked)}
-              />
-              <span>{isAr ? "مميز (Hero)" : "Featured"}</span>
-            </label>
-            <label className="inline-flex items-center gap-1.5">
-              <input
-                type="checkbox"
-                checked={prodBestSeller}
-                onChange={(e) => setProdBestSeller(e.target.checked)}
-              />
-              <span>{isAr ? "الأكثر مبيعاً" : "Best Seller"}</span>
-            </label>
-          </div>
-
-          <button
-            type="submit"
-            disabled={savingProd}
-            className="w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#050507] py-2.5 text-xs font-bold inline-flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50"
-          >
-            {savingProd && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-            <span>{isAr ? "حفظ المنتج" : "Save Product"}</span>
-          </button>
-        </form>
-
-        {/* Product List & Package Pricing */}
-        <div className="lg:col-span-7 space-y-4">
-          {/* Package Editor */}
-          <form
-            onSubmit={handleSavePackage}
-            className="rounded-2xl border border-white/[0.09] bg-[#0B0B0F] p-5 space-y-3"
-          >
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-bold flex items-center gap-2">
-                <Plus className="w-4 h-4 text-emerald-400" />
-                <span>
-                  {editingPkgId
-                    ? isAr
-                      ? "تعديل باقة وسعر"
-                      : "Edit Package"
-                    : isAr
-                    ? "إضافة باقة لمنتج"
-                    : "Add Package Tier"}
-                </span>
-              </h3>
-              {editingPkgId && (
-                <button
-                  type="button"
-                  onClick={() => setEditingPkgId("")}
-                  className="text-[11px] text-zinc-400 underline"
-                >
-                  {isAr ? "باقة جديدة" : "New Package"}
-                </button>
-              )}
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-              <select
-                value={pkgProductId}
-                onChange={(e) => setPkgProductId(e.target.value)}
-                className="rounded-xl border border-white/10 bg-[#050507] px-3 py-2 text-xs text-white"
-              >
-                {products.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {isAr ? p.name_ar : p.name_en}
-                  </option>
-                ))}
-              </select>
-              <input
-                type="text"
-                required
-                dir="ltr"
-                value={pkgSlug}
-                onChange={(e) => setPkgSlug(e.target.value)}
-                placeholder="package-slug"
-                className="rounded-xl border border-white/10 bg-[#050507] px-3 py-2 text-xs text-white"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-2">
-              <input
-                type="text"
-                required
-                value={pkgAr}
-                onChange={(e) => setPkgAr(e.target.value)}
-                placeholder={isAr ? "اسم الباقة عربي" : "Label AR"}
-                className="rounded-xl border border-white/10 bg-[#050507] px-3 py-2 text-xs text-white"
-              />
-              <input
-                type="text"
-                required
-                dir="ltr"
-                value={pkgEn}
-                onChange={(e) => setPkgEn(e.target.value)}
-                placeholder="Label EN"
-                className="rounded-xl border border-white/10 bg-[#050507] px-3 py-2 text-xs text-white"
-              />
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <div>
-                <label className="text-[10px] text-zinc-400 block mb-1">
-                  {isAr ? "التكلفة ($)" : "Cost USD"}
-                </label>
-                <input
-                  type="number"
-                  step="0.0001"
-                  required
-                  dir="ltr"
-                  value={pkgCost}
-                  onChange={(e) => setPkgCost(e.target.value)}
-                  className="w-full rounded-xl border border-white/10 bg-[#050507] px-2.5 py-2 text-xs font-mono text-white"
-                />
-              </div>
-              <div>
-                <label className="text-[10px] text-zinc-400 block mb-1">
-                  {isAr ? "سعر البيع ($)" : "Retail USD"}
-                </label>
-                <input
-                  type="number"
-                  step="0.0001"
-                  required
-                  dir="ltr"
-                  value={pkgPrice}
-                  onChange={(e) => setPkgPrice(e.target.value)}
-                  className="w-full rounded-xl border border-white/10 bg-[#050507] px-2.5 py-2 text-xs font-mono text-white"
-                />
-              </div>
-              <div>
-                <label className="text-[10px] text-zinc-400 block mb-1">
-                  Silver ($)
-                </label>
-                <input
-                  type="number"
-                  step="0.0001"
-                  dir="ltr"
-                  value={pkgSilver}
-                  onChange={(e) => setPkgSilver(e.target.value)}
-                  placeholder="auto"
-                  className="w-full rounded-xl border border-white/10 bg-[#050507] px-2.5 py-2 text-xs font-mono text-white"
-                />
-              </div>
-              <div>
-                <label className="text-[10px] text-zinc-400 block mb-1">
-                  Emerald Noir ($)
-                </label>
-                <input
-                  type="number"
-                  step="0.0001"
-                  dir="ltr"
-                  value={pkgNoir}
-                  onChange={(e) => setPkgNoir(e.target.value)}
-                  placeholder="auto"
-                  className="w-full rounded-xl border border-white/10 bg-[#050507] px-2.5 py-2 text-xs font-mono text-white"
-                />
-              </div>
-            </div>
-
-            {/* Fulfillment Mode & Supplier Routing */}
-            <div className="rounded-xl border border-white/10 bg-[#050507] p-3.5 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <label className="text-[11px] font-bold text-white flex items-center gap-1.5">
-                  <Zap className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>
-                    {isAr ? "آلية التنفيذ والتسليم" : "Fulfillment Routing"}
-                  </span>
-                </label>
-                <select
-                  value={pkgFulfillmentMode}
-                  onChange={(e) =>
-                    setPkgFulfillmentMode(e.target.value as FulfillmentMode)
-                  }
-                  className="rounded-lg border border-white/12 bg-[#0B0B0F] px-2.5 py-1.5 text-xs text-white"
-                >
-                  <option value="vault">
-                    {isAr ? "خزنة الأكواد الفورية (Vault)" : "Code Vault (vault)"}
-                  </option>
-                  <option value="supplier_api">
-                    {isAr
-                      ? "مورد API تلقائي (Bulk Epin)"
-                      : "Supplier API (Bulk Epin)"}
-                  </option>
-                  <option value="manual">
-                    {isAr ? "تنفيذ يدوي (Manual)" : "Manual Ops (manual)"}
-                  </option>
-                </select>
-              </div>
-
-              {pkgFulfillmentMode === "supplier_api" && (
-                <div className="space-y-2.5 pt-2 border-t border-white/[0.07]">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[11px] text-emerald-300">
-                      {isAr
-                        ? "توجيه تلقائي 24/7 مع فحص السعر وحماية الأرباح قبل الشراء"
-                        : "24/7 automated routing with live quote Margin Guard"}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setPickerOpen(true)}
-                      className="rounded-lg border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 px-3 py-1.5 text-[11px] font-bold text-emerald-200 inline-flex items-center gap-1.5 transition-colors"
-                    >
-                      <Search className="w-3 h-3" />
-                      <span>
-                        {isAr
-                          ? "تصفح كتالوج Bulk Epin الحي"
-                          : "Browse Bulk Epin Catalog"}
-                      </span>
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                    <div>
-                      <label className="text-[10px] text-zinc-400 block mb-1">
-                        {isAr ? "مزود الخدمة" : "Provider"}
-                      </label>
-                      <select
-                        value={pkgSupplierProvider}
-                        onChange={(e) => setPkgSupplierProvider(e.target.value)}
-                        className="w-full rounded-xl border border-white/10 bg-[#0B0B0F] px-2.5 py-2 text-xs text-white"
-                      >
-                        <option value="bulkepin">Bulk Epin (bulkepin)</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="text-[10px] text-zinc-400 block mb-1">
-                        {isAr ? "معرف العرض عند المورد" : "Supplier Offer ID"}
-                      </label>
-                      <input
-                        type="text"
-                        dir="ltr"
-                        value={pkgSupplierProductId}
-                        onChange={(e) => setPkgSupplierProductId(e.target.value)}
-                        placeholder="offer_id / card_id / key_id"
-                        className="w-full rounded-xl border border-white/10 bg-[#0B0B0F] px-2.5 py-2 text-xs font-mono text-white"
-                      />
-                    </div>
-                    <div>
-                      <label className="text-[10px] text-zinc-400 block mb-1">
-                        {isAr
-                          ? "سقف تكلفة المورد ($)"
-                          : "Max Cost Guard ($)"}
-                      </label>
-                      <input
-                        type="number"
-                        step="0.0001"
-                        dir="ltr"
-                        value={pkgMaxCostUsd}
-                        onChange={(e) => setPkgMaxCostUsd(e.target.value)}
-                        placeholder={isAr ? "تلقائي 98%" : "Auto 98%"}
-                        className="w-full rounded-xl border border-white/10 bg-[#0B0B0F] px-2.5 py-2 text-xs font-mono text-white"
-                      />
-                    </div>
-                  </div>
-
-                  <label className="inline-flex items-center gap-2 text-[11px] text-zinc-300 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={pkgAutoFallback}
-                      onChange={(e) => setPkgAutoFallback(e.target.checked)}
-                    />
-                    <span>
-                      {isAr
-                        ? "تحويل للتنفيذ اليدوي عند فشل المورد أو حماية الأرباح (بدلاً من الاسترداد الفوري)"
-                        : "Fallback to manual queue on supplier fail / margin guard (instead of auto-refund)"}
-                    </span>
-                  </label>
-
-                  <div className="space-y-1">
-                    <label className="text-[10px] text-zinc-400 block">
-                      {isAr
-                        ? "بيانات المورد (supplier_meta JSON — تُعبأ تلقائياً من الكتالوج)"
-                        : "Supplier Metadata (JSON — auto-filled from catalog picker)"}
-                    </label>
-                    <textarea
-                      rows={3}
-                      dir="ltr"
-                      value={pkgSupplierMetaJson}
-                      onChange={(e) => setPkgSupplierMetaJson(e.target.value)}
-                      className="w-full rounded-xl border border-white/10 bg-[#0B0B0F] p-2 text-[11px] font-mono text-zinc-200"
-                    />
-                  </div>
-                </div>
-              )}
-            </div>
-
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 items-end">
-              <div>
-                <label className="text-[10px] text-zinc-400 block mb-1">
-                  {isAr ? "مخزون يدوي (ID)" : "Manual Stock"}
-                </label>
-                <input
-                  type="number"
-                  dir="ltr"
-                  value={pkgStock}
-                  onChange={(e) => setPkgStock(e.target.value)}
-                  className="w-full rounded-xl border border-white/10 bg-[#050507] px-2.5 py-2 text-xs font-mono text-white"
-                />
-              </div>
-              <div>
-                <label className="text-[10px] text-zinc-400 block mb-1">
-                  {isAr ? "تنبيه انخفاض المخزون" : "Low Stock Alert"}
-                </label>
-                <input
-                  type="number"
-                  dir="ltr"
-                  value={pkgLowThreshold}
-                  onChange={(e) => setPkgLowThreshold(e.target.value)}
-                  className="w-full rounded-xl border border-white/10 bg-[#050507] px-2.5 py-2 text-xs font-mono text-white"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={savingPkg}
-                className="rounded-xl bg-white hover:bg-emerald-400 text-[#050507] py-2 px-3 text-xs font-bold transition-colors disabled:opacity-50"
-              >
-                {savingPkg ? "..." : isAr ? "حفظ الباقة" : "Save Package"}
-              </button>
-            </div>
-          </form>
-
-          {/* Products & Packages Accordion List */}
-          <div className="rounded-2xl border border-white/[0.09] bg-[#0B0B0F] p-4 space-y-3 max-h-[540px] overflow-y-auto">
-            {products.map((prod) => (
-              <div
-                key={prod.id}
-                className="rounded-xl border border-white/[0.08] bg-[#050507] p-3.5 space-y-2.5"
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="text-xs font-bold text-white truncate">
-                        {isAr ? prod.name_ar : prod.name_en}
-                      </span>
-                      <span className="font-mono text-[10px] text-zinc-400">
-                        ({prod.delivery_type})
-                      </span>
-                      {!prod.is_active && (
-                        <span className="text-[10px] text-rose-400">
-                          {isAr ? "معطّل" : "Inactive"}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => loadProductIntoForm(prod)}
-                    className="rounded-lg border border-white/12 px-2.5 py-1 text-[11px] text-zinc-200 hover:border-emerald-500/50"
-                  >
-                    {isAr ? "تعديل" : "Edit"}
-                  </button>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
-                  {prod.packages.map((pkg) => {
-                    const isApiMode = pkg.fulfillment_mode === "supplier_api";
-                    const isVaultMode =
-                      pkg.fulfillment_mode === "vault" ||
-                      (!isApiMode && prod.delivery_type === "digital_code");
-                    const realStock = isVaultMode
-                      ? pkg.available_codes_count
-                      : pkg.manual_stock;
-                    return (
-                      <button
-                        key={pkg.id}
-                        type="button"
-                        onClick={() => loadPackageIntoForm(pkg)}
-                        className="rounded-lg border border-white/[0.07] bg-[#0B0B0F] hover:border-white/25 px-3 py-2 flex items-center justify-between gap-2 text-start text-[11px]"
-                      >
-                        <div className="min-w-0 flex items-center gap-1.5">
-                          <span className="font-medium text-zinc-200 truncate">
-                            {isAr ? pkg.label_ar : pkg.label_en}
-                          </span>
-                          {isApiMode && (
-                            <span className="rounded px-1.5 py-0.5 text-[9px] font-mono font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 shrink-0">
-                              API
-                            </span>
-                          )}
-                        </div>
-                        <span
-                          dir="ltr"
-                          className="font-mono text-zinc-400 shrink-0 tabular-nums"
-                        >
-                          ${pkg.price_usd.toFixed(2)} (C:${pkg.cost_usd.toFixed(2)}) ·{" "}
-                          {isApiMode ? (
-                            <strong className="text-emerald-400">24/7</strong>
-                          ) : (
-                            <strong
-                              className={
-                                realStock <= pkg.low_stock_threshold
-                                  ? "text-rose-400"
-                                  : "text-emerald-400"
-                              }
-                            >
-                              {realStock}
-                            </strong>
-                          )}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      <BulkEpinCatalogPickerModal
-        open={pickerOpen}
-        lang={lang}
-        onClose={() => setPickerOpen(false)}
-        onSelectOffer={handlePickedOffer}
-      />
+      {packageDrawerOpen && (
+        <PackageDrawer
+          key={editingPackage?.id || `new-pkg-${defaultPackageProductId}`}
+          open={packageDrawerOpen}
+          onClose={() => setPackageDrawerOpen(false)}
+          pkg={editingPackage}
+          defaultProductId={defaultPackageProductId}
+          products={products}
+        />
+      )}
     </div>
   );
 }
@@ -1065,6 +674,7 @@ export function AdminVaultTab({
   const packageOptions = codeProducts.flatMap((p) =>
     p.packages.map((pkg) => ({
       pkg,
+      productName: isAr ? p.name_ar : p.name_en,
       label: `${isAr ? p.name_ar : p.name_en} — ${
         isAr ? pkg.label_ar : pkg.label_en
       }`,
@@ -1074,24 +684,49 @@ export function AdminVaultTab({
   const [selectedPkgId, setSelectedPkgId] = useState(
     packageOptions[0]?.pkg.id || ""
   );
+  const [statusFilter, setStatusFilter] = useState<
+    "available" | "claimed" | "all"
+  >("available");
+  const [addDrawerOpen, setAddDrawerOpen] = useState(false);
+  const [drawerPkgId, setDrawerPkgId] = useState(
+    packageOptions[0]?.pkg.id || ""
+  );
   const [rawBulkText, setRawBulkText] = useState("");
   const [adding, setAdding] = useState(false);
 
-  const filteredCodes = digitalCodes.filter(
-    (c) => !selectedPkgId || c.package_id === selectedPkgId
+  const claimedCountByPkg = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const c of digitalCodes) {
+      if (c.status === "claimed") {
+        map.set(c.package_id, (map.get(c.package_id) ?? 0) + 1);
+      }
+    }
+    return map;
+  }, [digitalCodes]);
+
+  const filteredCodes = useMemo(
+    () =>
+      digitalCodes.filter((c) => {
+        if (selectedPkgId && c.package_id !== selectedPkgId) return false;
+        if (statusFilter !== "all" && c.status !== statusFilter) return false;
+        return true;
+      }),
+    [digitalCodes, selectedPkgId, statusFilter]
   );
 
   const handleBulkAdd = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedPkgId) return;
+    if (!drawerPkgId) return;
     setAdding(true);
     try {
-      const res = await adminBulkAddCodesAction(selectedPkgId, rawBulkText, lang);
+      const res = await adminBulkAddCodesAction(drawerPkgId, rawBulkText, lang);
       if (!res.ok) {
         showToast(res.error, "error");
         return;
       }
       setRawBulkText("");
+      setSelectedPkgId(drawerPkgId);
+      setAddDrawerOpen(false);
       router.refresh();
       showToast(
         isAr
@@ -1104,95 +739,180 @@ export function AdminVaultTab({
   };
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-      <form
-        onSubmit={handleBulkAdd}
-        className="lg:col-span-5 rounded-2xl border border-white/[0.09] bg-[#0B0B0F] p-5 space-y-4 self-start"
-      >
-        <div className="flex items-center gap-2">
-          <KeyRound className="w-4 h-4 text-emerald-400" />
-          <h2 className="text-sm font-bold">
-            {isAr ? "تعبئة خزنة الأكواد الرقمية" : "Bulk Add Digital Keys"}
-          </h2>
-        </div>
-
-        <div className="space-y-1.5">
-          <label className="text-xs text-zinc-400 block">
-            {isAr ? "اختر باقة الكود" : "Select Package"}
-          </label>
-          <select
-            value={selectedPkgId}
-            onChange={(e) => setSelectedPkgId(e.target.value)}
-            className="w-full rounded-xl border border-white/10 bg-[#050507] px-3 py-2.5 text-xs text-white"
-          >
-            {packageOptions.map((opt) => (
-              <option key={opt.pkg.id} value={opt.pkg.id}>
-                {opt.label} ({opt.pkg.available_codes_count})
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="space-y-1.5">
-          <label className="text-xs text-zinc-400 block">
-            {isAr
-              ? "الصق الأكواد (كود واحد في كل سطر)"
-              : "Paste serial codes (one per line)"}
-          </label>
-          <textarea
-            rows={8}
-            required
-            dir="ltr"
-            value={rawBulkText}
-            onChange={(e) => setRawBulkText(e.target.value)}
-            placeholder={"PSN-XXXX-YYYY-ZZZZ\nPSN-AAAA-BBBB-CCCC"}
-            className="w-full rounded-xl border border-white/10 bg-[#050507] p-3 text-xs font-mono text-emerald-300 outline-none focus:border-emerald-500"
-          />
-        </div>
-
-        <button
-          type="submit"
-          disabled={adding || !selectedPkgId}
-          className="w-full rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#050507] py-3 text-xs font-bold inline-flex items-center justify-center gap-2 transition-colors disabled:opacity-50"
-        >
-          {adding ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
-          ) : (
-            <CheckCircle2 className="w-4 h-4" />
-          )}
-          <span>{isAr ? "حفظ الأكواد في الخزنة" : "Store Keys in Vault"}</span>
-        </button>
-      </form>
-
-      <div className="lg:col-span-7 rounded-2xl border border-white/[0.09] bg-[#0B0B0F] p-5 space-y-3">
-        <div className="flex items-center justify-between">
-          <h3 className="text-sm font-bold flex items-center gap-2">
-            <Box className="w-4 h-4 text-emerald-400" />
-            <span>{isAr ? "مخزون الباقة المختارة" : "Package Code Inventory"}</span>
-          </h3>
-          <span className="text-xs text-zinc-400 tabular-nums">
-            {filteredCodes.length}
-          </span>
-        </div>
-
-        <div className="space-y-2 max-h-[460px] overflow-y-auto">
-          {filteredCodes.length === 0 ? (
-            <p className="text-xs text-zinc-500 py-8 text-center">
-              {isAr ? "لا توجد أكواد مسجلة لهذه الباقة بعد." : "No codes in vault for this package."}
+    <div className="space-y-5">
+      {/* Stock Overview Header & Action */}
+      <div className={`${ADMIN_CARD_CLS} p-4 flex flex-wrap items-center justify-between gap-3`}>
+        <div className="flex items-center gap-2.5">
+          <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center">
+            <KeyRound className="w-4 h-4" />
+          </div>
+          <div>
+            <h2 className="text-[14px] font-bold text-[#E5EDF7]">
+              {isAr ? "مخزون خزنة الأكواد الفورية" : "Digital Key Vault Inventory"}
+            </h2>
+            <p className="text-[12px] text-[#94A3B8]">
+              {isAr
+                ? "استعراض أرصدة الباقات أولاً وإضافة الأكواد عبر نافذة جانبية منظمة."
+                : "Overview stock by package and add bulk serials cleanly via drawer."}
             </p>
-          ) : (
-            filteredCodes.map((row) => (
+          </div>
+        </div>
+        <button
+          type="button"
+          disabled={packageOptions.length === 0}
+          onClick={() => {
+            setDrawerPkgId(selectedPkgId || packageOptions[0]?.pkg.id || "");
+            setAddDrawerOpen(true);
+          }}
+          className={ADMIN_BTN_PRIMARY_CLS}
+        >
+          <PackagePlus className="w-4 h-4" />
+          <span>{isAr ? "إضافة أكواد" : "Add Keys"}</span>
+        </button>
+      </div>
+
+      {/* Package Stock Table */}
+      <div className={`${ADMIN_CARD_CLS} overflow-hidden`}>
+        {packageOptions.length === 0 ? (
+          <p className="p-8 text-center text-[13px] text-[#94A3B8]">
+            {isAr
+              ? "لا توجد باقات مضبوطة على وضع الخزنة (Vault) حالياً."
+              : "No packages configured for Vault mode yet."}
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-[13px]">
+              <thead>
+                <tr className="border-b border-[#243044] bg-[#131B29] text-[#94A3B8]">
+                  <th className="py-3 px-4 text-start font-semibold">
+                    {isAr ? "المنتج والباقة" : "Package"}
+                  </th>
+                  <th className="py-3 px-4 text-start font-semibold">
+                    {isAr ? "الأكواد المتاحة" : "Available"}
+                  </th>
+                  <th className="py-3 px-4 text-start font-semibold">
+                    {isAr ? "المسلّمة" : "Claimed"}
+                  </th>
+                  <th className="py-3 px-4 text-end font-semibold">
+                    {isAr ? "إجراء" : "Actions"}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#243044]/70">
+                {packageOptions.map((opt) => {
+                  const isSelected = selectedPkgId === opt.pkg.id;
+                  const low =
+                    opt.pkg.available_codes_count <= opt.pkg.low_stock_threshold;
+                  return (
+                    <tr
+                      key={opt.pkg.id}
+                      onClick={() => setSelectedPkgId(opt.pkg.id)}
+                      className={`cursor-pointer transition-colors ${
+                        isSelected
+                          ? "bg-emerald-500/10"
+                          : "hover:bg-[#182234]/60"
+                      }`}
+                    >
+                      <td className="py-3 px-4 font-semibold text-[#E5EDF7]">
+                        {opt.label}
+                      </td>
+                      <td dir="ltr" className="py-3 px-4 font-mono tabular-nums">
+                        <span
+                          className={`rounded-full border px-2.5 py-0.5 text-[12px] font-bold ${
+                            low
+                              ? "border-rose-500/35 bg-rose-500/12 text-rose-300"
+                              : "border-emerald-500/30 bg-emerald-500/12 text-emerald-300"
+                          }`}
+                        >
+                          {opt.pkg.available_codes_count}
+                        </span>
+                      </td>
+                      <td
+                        dir="ltr"
+                        className="py-3 px-4 font-mono text-[#94A3B8] tabular-nums"
+                      >
+                        {claimedCountByPkg.get(opt.pkg.id) ?? 0}
+                      </td>
+                      <td className="py-3 px-4 text-end">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setDrawerPkgId(opt.pkg.id);
+                            setAddDrawerOpen(true);
+                          }}
+                          className="rounded-lg border border-emerald-500/35 bg-emerald-500/12 hover:bg-emerald-500/20 text-emerald-300 px-3 py-1.5 text-[12px] font-semibold inline-flex items-center gap-1"
+                        >
+                          <Plus className="w-3.5 h-3.5" />
+                          <span>{isAr ? "تعبئة" : "Refill"}</span>
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Selected Package Code List */}
+      <div className={`${ADMIN_CARD_CLS} p-4 space-y-3`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h3 className="text-[14px] font-bold text-[#E5EDF7] flex items-center gap-2">
+            <Box className="w-4 h-4 text-emerald-400" />
+            <span>
+              {isAr ? "سجل الأكواد للباقة المختارة" : "Codes for Selected Package"} (
+              {filteredCodes.length})
+            </span>
+          </h3>
+          <div className="flex gap-1.5">
+            {(
+              [
+                { id: "available", labelAr: "المتاحة", labelEn: "Available" },
+                { id: "claimed", labelAr: "المسلّمة", labelEn: "Claimed" },
+                { id: "all", labelAr: "الكل", labelEn: "All" },
+              ] as const
+            ).map((f) => (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setStatusFilter(f.id)}
+                className={`rounded-full border px-3 py-1 text-[12px] font-medium transition-colors ${
+                  statusFilter === f.id
+                    ? "border-emerald-500/45 bg-emerald-500/15 text-emerald-300 font-semibold"
+                    : "border-[#243044] bg-[#182234] text-[#94A3B8] hover:text-[#E5EDF7]"
+                }`}
+              >
+                {isAr ? f.labelAr : f.labelEn}
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {filteredCodes.length === 0 ? (
+          <p className="text-[13px] text-[#64748B] py-8 text-center">
+            {isAr
+              ? "لا توجد أكواد في هذا الفلتر."
+              : "No codes match this filter."}
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 max-h-[380px] overflow-y-auto">
+            {filteredCodes.map((row) => (
               <div
                 key={row.id}
-                className="rounded-xl border border-white/[0.08] bg-[#050507] px-3.5 py-2.5 flex items-center justify-between gap-2"
+                className={`${ADMIN_SUBCARD_CLS} px-3.5 py-2.5 flex items-center justify-between gap-2`}
               >
                 <div className="min-w-0">
-                  <code dir="ltr" className="font-mono text-xs text-zinc-200 block truncate">
+                  <code
+                    dir="ltr"
+                    className="font-mono text-[12px] text-[#E5EDF7] block truncate"
+                  >
                     {row.status === "available"
                       ? row.code
-                      : `${row.code.slice(0, 4)}••••••••${row.code.slice(-3)}`}
+                      : `${row.code.slice(0, 4)}••••••${row.code.slice(-3)}`}
                   </code>
-                  <span className="text-[10px] text-zinc-500">
+                  <span className="text-[11px] text-[#94A3B8]">
                     {row.status.toUpperCase()} ·{" "}
                     {new Date(row.created_at).toLocaleDateString("en-US")}
                   </span>
@@ -1202,24 +922,94 @@ export function AdminVaultTab({
                   <button
                     type="button"
                     onClick={async () => {
-                      const res = await adminRevokeDigitalCodeAction(row.id, lang);
-                      if (!res.ok) showToast(res.error, "error");
-                      else {
-                        router.refresh();
-                        showToast(isAr ? "تم إبطال الكود" : "Code revoked");
-                      }
+                      await adminRevokeDigitalCodeAction(row.id, lang);
+                      router.refresh();
                     }}
-                    className="p-1.5 rounded-lg text-zinc-400 hover:text-rose-400 hover:bg-rose-500/10"
-                    title="Revoke unused code"
+                    className="p-1.5 rounded-lg text-rose-400 hover:bg-rose-500/15 transition-colors shrink-0"
+                    title={isAr ? "تعطيل الكود" : "Revoke key"}
                   >
                     <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 )}
               </div>
-            ))
-          )}
-        </div>
+            ))}
+          </div>
+        )}
       </div>
+
+      {/* Add Bulk Keys Slide-Over Drawer */}
+      <AdminDrawer
+        open={addDrawerOpen}
+        onClose={() => setAddDrawerOpen(false)}
+        title={isAr ? "إضافة أكواد رقمية للخزنة" : "Add Digital Keys to Vault"}
+        subtitle={
+          isAr
+            ? "كود واحد في كل سطر — يتم تجاهل التكرارات تلقائياً."
+            : "One serial per line — duplicates are automatically skipped."
+        }
+        footer={
+          <div className="flex justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={() => setAddDrawerOpen(false)}
+              className={ADMIN_BTN_SECONDARY_CLS}
+            >
+              {isAr ? "إلغاء" : "Cancel"}
+            </button>
+            <button
+              type="submit"
+              form="admin-vault-add-form"
+              disabled={adding || !drawerPkgId}
+              className={ADMIN_BTN_PRIMARY_CLS}
+            >
+              {adding ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <CheckCircle2 className="w-4 h-4" />
+              )}
+              <span>{isAr ? "حفظ الأكواد" : "Store Keys"}</span>
+            </button>
+          </div>
+        }
+      >
+        <form
+          id="admin-vault-add-form"
+          onSubmit={handleBulkAdd}
+          className="space-y-4"
+        >
+          <div className="space-y-1.5">
+            <label className="text-[12px] font-medium text-[#94A3B8] block">
+              {isAr ? "الباقة المستهدفة" : "Target Package"}
+            </label>
+            <select
+              value={drawerPkgId}
+              onChange={(e) => setDrawerPkgId(e.target.value)}
+              className={ADMIN_INPUT_CLS}
+            >
+              {packageOptions.map((opt) => (
+                <option key={opt.pkg.id} value={opt.pkg.id}>
+                  {opt.label} ({opt.pkg.available_codes_count})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="text-[12px] font-medium text-[#94A3B8] block">
+              {isAr ? "قائمة الأكواد" : "Serial Keys"}
+            </label>
+            <textarea
+              rows={10}
+              required
+              dir="ltr"
+              value={rawBulkText}
+              onChange={(e) => setRawBulkText(e.target.value)}
+              placeholder={"PSN-XXXX-YYYY-ZZZZ\nPSN-AAAA-BBBB-CCCC"}
+              className={`${ADMIN_INPUT_CLS} font-mono text-emerald-300`}
+            />
+          </div>
+        </form>
+      </AdminDrawer>
     </div>
   );
 }

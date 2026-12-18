@@ -1,14 +1,16 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Check,
   CheckCircle2,
   Copy,
+  Edit3,
   ExternalLink,
   Loader2,
   RefreshCw,
+  Search,
   ShieldAlert,
   ShieldCheck,
   Wallet,
@@ -16,6 +18,15 @@ import {
   Zap,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
+import {
+  ADMIN_BTN_DANGER_CLS,
+  ADMIN_BTN_PRIMARY_CLS,
+  ADMIN_BTN_SECONDARY_CLS,
+  ADMIN_CARD_CLS,
+  ADMIN_INPUT_CLS,
+  ADMIN_SUBCARD_CLS,
+  AdminDrawer,
+} from "@/components/admin/AdminUi";
 import {
   adminAdjustUserBalanceAction,
   adminApproveDepositAction,
@@ -26,8 +37,20 @@ import {
   adminUpdateStoreSettingsAction,
 } from "@/lib/actions/admin";
 import { getReceiptSignedUrlAction } from "@/lib/actions/store";
-import type { AdminDepositItem, AdminOrderItem, AdminUserItem } from "@/lib/data/admin";
+import type {
+  AdminDepositItem,
+  AdminOrderItem,
+  AdminUserItem,
+} from "@/lib/data/admin";
 import type { PaymentMethodRecord, StoreSettings } from "@/types/store";
+
+const STATUS_BADGE_CLS: Record<string, string> = {
+  pending: "border-[#334155] bg-[#182234] text-[#E5EDF7]",
+  processing: "border-emerald-500/35 bg-emerald-500/12 text-emerald-300",
+  completed: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
+  rejected: "border-rose-500/35 bg-rose-500/12 text-rose-300",
+  approved: "border-emerald-500/40 bg-emerald-500/15 text-emerald-300",
+};
 
 export function AdminOrdersTab({ orders }: { orders: AdminOrderItem[] }) {
   const router = useRouter();
@@ -35,10 +58,62 @@ export function AdminOrdersTab({ orders }: { orders: AdminOrderItem[] }) {
   const isAr = lang === "ar";
 
   const [filter, setFilter] = useState<string>("pending");
+  const [search, setSearch] = useState("");
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [syncingId, setSyncingId] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  const filterOptions = [
+    { id: "pending", labelAr: "بانتظار التنفيذ", labelEn: "Pending" },
+    { id: "processing", labelAr: "قيد المعالجة", labelEn: "Processing" },
+    { id: "completed", labelAr: "مكتمل", labelEn: "Completed" },
+    { id: "rejected", labelAr: "مرفوض", labelEn: "Rejected" },
+    { id: "all", labelAr: "الكل", labelEn: "All" },
+  ];
+
+  const countByStatus = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const o of orders) {
+      map.set(o.status, (map.get(o.status) ?? 0) + 1);
+    }
+    return map;
+  }, [orders]);
+
+  const visible = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return orders.filter((o) => {
+      if (filter !== "all" && o.status !== filter) return false;
+      if (!q) return true;
+      const targetsText = Object.values(o.target_inputs || {})
+        .join(" ")
+        .toLowerCase();
+      return (
+        o.order_number.toLowerCase().includes(q) ||
+        o.user_email.toLowerCase().includes(q) ||
+        o.product_name_ar.toLowerCase().includes(q) ||
+        o.product_name_en.toLowerCase().includes(q) ||
+        targetsText.includes(q)
+      );
+    });
+  }, [orders, filter, search]);
+
+  const activeOrder = useMemo(
+    () => orders.find((o) => o.id === selectedOrderId) || null,
+    [orders, selectedOrderId]
+  );
+
+  const copyText = async (key: string, val: string) => {
+    try {
+      await navigator.clipboard.writeText(val);
+    } catch {
+      // ignore
+    }
+    setCopiedKey(key);
+    showToast(isAr ? "تم النسخ" : "Copied");
+    setTimeout(() => setCopiedKey(null), 1500);
+  };
 
   const handleSyncSupplier = async (orderId: string) => {
     setSyncingId(orderId);
@@ -52,26 +127,11 @@ export function AdminOrdersTab({ orders }: { orders: AdminOrderItem[] }) {
       showToast(
         isAr
           ? `تمت مزامنة حالة المورد (${res.supplierStatus || res.status})`
-          : `Supplier status synced (${res.supplierStatus || res.status})`
+          : `Supplier synced (${res.supplierStatus || res.status})`
       );
     } finally {
       setSyncingId(null);
     }
-  };
-
-  const visible = orders.filter((o) =>
-    filter === "all" ? true : o.status === filter
-  );
-
-  const copyText = async (key: string, val: string) => {
-    try {
-      await navigator.clipboard.writeText(val);
-    } catch {
-      // ignore
-    }
-    setCopiedKey(key);
-    showToast(isAr ? "تم النسخ" : "Copied");
-    setTimeout(() => setCopiedKey(null), 1500);
   };
 
   const handleTransition = async (
@@ -90,15 +150,16 @@ export function AdminOrdersTab({ orders }: { orders: AdminOrderItem[] }) {
         showToast(res.error, "error");
         return;
       }
+      setSelectedOrderId(null);
       router.refresh();
       showToast(
         status === "rejected"
           ? isAr
             ? "تم رفض الطلب ورد المبلغ تلقائياً للمحفظة"
-            : "Order rejected and wallet automatically refunded"
+            : "Order rejected and refunded"
           : isAr
-          ? "تم تحديث حالة الطلب"
-          : "Order status updated"
+            ? "تم تحديث حالة الطلب"
+            : "Order updated"
       );
     } finally {
       setBusyId(null);
@@ -107,184 +168,486 @@ export function AdminOrdersTab({ orders }: { orders: AdminOrderItem[] }) {
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-1.5">
-        {["pending", "processing", "completed", "rejected", "all"].map((st) => (
-          <button
-            key={st}
-            type="button"
-            onClick={() => setFilter(st)}
-            className={`rounded-full border px-3 py-1.5 text-xs font-medium transition-colors ${
-              filter === st
-                ? "border-white bg-white text-[#050507] font-bold"
-                : "border-white/10 bg-[#0B0B0F] text-zinc-300"
-            }`}
-          >
-            {st.toUpperCase()}
-          </button>
-        ))}
+      {/* Toolbar: Search + Status Pills */}
+      <div className={`${ADMIN_CARD_CLS} p-4 space-y-3`}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="relative flex-1 min-w-[220px]">
+            <Search className="w-4 h-4 text-[#64748B] absolute top-1/2 -translate-y-1/2 start-3.5" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={
+                isAr
+                  ? "بحث برقم الطلب أو البريد أو معرّف اللاعب..."
+                  : "Search order #, email, or Player ID..."
+              }
+              className={`${ADMIN_INPUT_CLS} ps-10`}
+            />
+          </div>
+
+          <div className="flex flex-wrap gap-1.5">
+            {filterOptions.map((st) => {
+              const count =
+                st.id === "all"
+                  ? orders.length
+                  : (countByStatus.get(st.id) ?? 0);
+              const active = filter === st.id;
+              return (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => setFilter(st.id)}
+                  className={`rounded-full border px-3 py-1.5 text-[12px] font-medium transition-colors ${
+                    active
+                      ? "border-emerald-500/45 bg-emerald-500/15 text-emerald-300 font-semibold"
+                      : "border-[#243044] bg-[#182234] text-[#94A3B8] hover:text-[#E5EDF7]"
+                  }`}
+                >
+                  {isAr ? st.labelAr : st.labelEn} ({count})
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </div>
 
-      <div className="space-y-3">
+      {/* Desktop Table */}
+      <div className={`${ADMIN_CARD_CLS} overflow-hidden`}>
         {visible.length === 0 ? (
-          <div className="rounded-2xl border border-white/[0.08] bg-[#0B0B0F] p-8 text-center text-xs text-zinc-400">
+          <div className="p-10 text-center text-[13px] text-[#94A3B8]">
             {isAr ? "لا توجد طلبات في هذه الحالة." : "No orders match this status."}
           </div>
         ) : (
-          visible.map((order) => {
-            const targetEntries = Object.entries(order.target_inputs || {});
-            const isActionable =
-              order.status === "pending" || order.status === "processing";
+          <>
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-[13px]">
+                <thead>
+                  <tr className="border-b border-[#243044] bg-[#131B29] text-[#94A3B8]">
+                    <th className="py-3 px-4 text-start font-semibold">
+                      {isAr ? "الطلب والعميل" : "Order & Buyer"}
+                    </th>
+                    <th className="py-3 px-4 text-start font-semibold">
+                      {isAr ? "المنتج والباقة" : "Product"}
+                    </th>
+                    <th className="py-3 px-4 text-start font-semibold">
+                      {isAr ? "بيانات الشحن" : "Target ID"}
+                    </th>
+                    <th className="py-3 px-4 text-start font-semibold">
+                      {isAr ? "القيمة / الربح" : "Total / Net"}
+                    </th>
+                    <th className="py-3 px-4 text-start font-semibold">
+                      {isAr ? "الحالة" : "Status"}
+                    </th>
+                    <th className="py-3 px-4 text-end font-semibold">
+                      {isAr ? "إجراء" : "Action"}
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-[#243044]/70">
+                  {visible.map((order) => {
+                    const targetEntries = Object.entries(order.target_inputs || {});
+                    return (
+                      <tr
+                        key={order.id}
+                        className="hover:bg-[#182234]/50 transition-colors"
+                      >
+                        <td className="py-3 px-4 align-top">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              void copyText(
+                                `ref-${order.id}`,
+                                order.order_number
+                              )
+                            }
+                            dir="ltr"
+                            className="font-mono text-[12px] font-bold text-[#E5EDF7] hover:text-emerald-300 inline-flex items-center gap-1"
+                          >
+                            <span>#{order.order_number}</span>
+                            {copiedKey === `ref-${order.id}` ? (
+                              <Check className="w-3 h-3 text-emerald-400" />
+                            ) : (
+                              <Copy className="w-3 h-3 text-[#64748B]" />
+                            )}
+                          </button>
+                          <p
+                            dir="ltr"
+                            className="text-[12px] text-[#94A3B8] truncate max-w-[190px]"
+                          >
+                            {order.user_email}
+                          </p>
+                        </td>
 
-            return (
-              <div
-                key={order.id}
-                className="rounded-2xl border border-white/[0.09] bg-[#0B0B0F] p-4 space-y-3"
-              >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span dir="ltr" className="font-mono text-xs font-bold text-white">
-                        #{order.order_number}
+                        <td className="py-3 px-4 align-top">
+                          <p className="font-semibold text-[#E5EDF7]">
+                            {isAr ? order.product_name_ar : order.product_name_en}
+                          </p>
+                          <p className="text-[12px] text-emerald-400">
+                            {isAr ? order.package_label_ar : order.package_label_en}
+                          </p>
+                        </td>
+
+                        <td className="py-3 px-4 align-top">
+                          {targetEntries.length === 0 ? (
+                            <span className="text-[12px] text-[#64748B]">—</span>
+                          ) : (
+                            <div className="flex flex-wrap gap-1.5">
+                              {targetEntries.map(([k, v]) => (
+                                <button
+                                  key={k}
+                                  type="button"
+                                  onClick={() =>
+                                    void copyText(`${order.id}-${k}`, v)
+                                  }
+                                  className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 hover:bg-emerald-500/20 px-2.5 py-1 text-[11px] font-mono text-emerald-200 inline-flex items-center gap-1.5"
+                                >
+                                  <span dir="ltr">
+                                    {k}: {v}
+                                  </span>
+                                  {copiedKey === `${order.id}-${k}` ? (
+                                    <Check className="w-3 h-3" />
+                                  ) : (
+                                    <Copy className="w-3 h-3" />
+                                  )}
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </td>
+
+                        <td dir="ltr" className="py-3 px-4 align-top font-mono tabular-nums">
+                          <span className="font-bold text-[#E5EDF7] block">
+                            ${order.total_price_usd.toFixed(2)}
+                          </span>
+                          <span className="text-[11px] text-emerald-400">
+                            +${(order.total_price_usd - order.total_cost_usd).toFixed(2)}
+                          </span>
+                        </td>
+
+                        <td className="py-3 px-4 align-top">
+                          <span
+                            className={`inline-block rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                              STATUS_BADGE_CLS[order.status] ||
+                              "border-[#243044] text-[#94A3B8]"
+                            }`}
+                          >
+                            {order.status}
+                          </span>
+                          {order.supplier_provider && (
+                            <span
+                              dir="ltr"
+                              className="block mt-1 font-mono text-[11px] text-[#94A3B8]"
+                            >
+                              {order.supplier_provider}
+                              {order.supplier_status ? ` · ${order.supplier_status}` : ""}
+                            </span>
+                          )}
+                        </td>
+
+                        <td className="py-3 px-4 text-end align-top">
+                          <button
+                            type="button"
+                            onClick={() => setSelectedOrderId(order.id)}
+                            className={ADMIN_BTN_SECONDARY_CLS}
+                          >
+                            {isAr ? "تفاصيل / إجراء" : "Manage"}
+                          </button>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Mobile Cards */}
+            <div className="md:hidden divide-y divide-[#243044]">
+              {visible.map((order) => {
+                const targetEntries = Object.entries(order.target_inputs || {});
+                return (
+                  <div key={order.id} className="p-4 space-y-2.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span
+                            dir="ltr"
+                            className="font-mono text-[13px] font-bold text-[#E5EDF7]"
+                          >
+                            #{order.order_number}
+                          </span>
+                          <span
+                            className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+                              STATUS_BADGE_CLS[order.status] ||
+                              "border-[#243044] text-[#94A3B8]"
+                            }`}
+                          >
+                            {order.status}
+                          </span>
+                        </div>
+                        <p className="text-[13px] font-semibold text-[#E5EDF7] mt-1">
+                          {isAr ? order.product_name_ar : order.product_name_en} —{" "}
+                          <span className="text-emerald-400">
+                            {isAr ? order.package_label_ar : order.package_label_en}
+                          </span>
+                        </p>
+                      </div>
+                      <span
+                        dir="ltr"
+                        className="font-mono text-[13px] font-bold text-[#E5EDF7] tabular-nums shrink-0"
+                      >
+                        ${order.total_price_usd.toFixed(2)}
                       </span>
-                      <span className="text-[11px] text-zinc-400" dir="ltr">
+                    </div>
+
+                    {targetEntries.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {targetEntries.map(([k, v]) => (
+                          <button
+                            key={k}
+                            type="button"
+                            onClick={() => void copyText(`${order.id}-${k}`, v)}
+                            className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-mono text-emerald-200 inline-flex items-center gap-1.5"
+                          >
+                            <span>
+                              {k}: {v}
+                            </span>
+                            <Copy className="w-3 h-3" />
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    <div className="flex items-center justify-between pt-1">
+                      <span dir="ltr" className="text-[11px] text-[#94A3B8] truncate">
                         {order.user_email}
                       </span>
-                      <span className="rounded-full border border-white/12 px-2 py-0.5 text-[10px] text-zinc-300">
-                        {order.status}
-                      </span>
-                      {order.supplier_provider && (
-                        <span
-                          dir="ltr"
-                          className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-mono text-emerald-300"
-                        >
-                          {order.supplier_provider}
-                          {order.supplier_order_id ? ` #${order.supplier_order_id.slice(0, 8)}` : ""}
-                          {order.supplier_status ? ` · ${order.supplier_status}` : ""}
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-sm font-semibold text-white">
-                      {isAr ? order.product_name_ar : order.product_name_en} —{" "}
-                      <span className="text-emerald-400">
-                        {isAr ? order.package_label_ar : order.package_label_en}
-                      </span>
-                    </p>
-                  </div>
-
-                  <div className="text-end tabular-nums">
-                    <span className="block text-sm font-bold text-white">
-                      ${order.total_price_usd.toFixed(2)}
-                    </span>
-                    <span className="text-[11px] text-emerald-400">
-                      {isAr ? "الربح:" : "Net:"} $
-                      {(order.total_price_usd - order.total_cost_usd).toFixed(2)}
-                    </span>
-                    {order.supplier_cost_usd !== null && (
-                      <span className="block text-[10px] font-mono text-zinc-400">
-                        {isAr ? "تكلفة المورد:" : "Supplier:"} $
-                        {order.supplier_cost_usd.toFixed(4)}
-                      </span>
-                    )}
-                  </div>
-                </div>
-
-                {targetEntries.length > 0 && (
-                  <div className="flex flex-wrap gap-2">
-                    {targetEntries.map(([k, v]) => (
-                      <button
-                        key={k}
-                        type="button"
-                        onClick={() => copyText(`${order.id}-${k}`, v)}
-                        className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-xs font-mono text-emerald-200 inline-flex items-center gap-2 hover:bg-emerald-500/20"
-                      >
-                        <span>
-                          {k}: {v}
-                        </span>
-                        {copiedKey === `${order.id}-${k}` ? (
-                          <Check className="w-3 h-3" />
-                        ) : (
-                          <Copy className="w-3 h-3" />
-                        )}
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {isActionable && (
-                  <div className="flex flex-col sm:flex-row gap-2 pt-2 border-t border-white/[0.07]">
-                    <input
-                      type="text"
-                      value={notes[order.id] || ""}
-                      onChange={(e) =>
-                        setNotes((prev) => ({
-                          ...prev,
-                          [order.id]: e.target.value,
-                        }))
-                      }
-                      placeholder={
-                        isAr
-                          ? "ملاحظة التسليم أو سبب الرفض (إلزامي عند الرفض)"
-                          : "Delivery note or rejection reason (required to reject)"
-                      }
-                      className="flex-1 rounded-xl border border-white/10 bg-[#050507] px-3 py-2 text-xs text-white"
-                    />
-                    <div className="flex flex-wrap gap-1.5 shrink-0">
-                      {order.supplier_order_id && isActionable && (
-                        <button
-                          type="button"
-                          disabled={syncingId === order.id || busyId === order.id}
-                          onClick={() => void handleSyncSupplier(order.id)}
-                          className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-200 px-3 py-2 text-xs font-semibold inline-flex items-center gap-1.5"
-                        >
-                          <RefreshCw
-                            className={`w-3.5 h-3.5 ${
-                              syncingId === order.id ? "animate-spin" : ""
-                            }`}
-                          />
-                          <span>
-                            {isAr ? "تحديث حالة المورد" : "Sync Status"}
-                          </span>
-                        </button>
-                      )}
-                      {order.status === "pending" && (
-                        <button
-                          type="button"
-                          disabled={busyId === order.id}
-                          onClick={() => handleTransition(order.id, "processing")}
-                          className="rounded-xl border border-white/14 bg-white/[0.06] hover:bg-white/12 px-3 py-2 text-xs font-semibold"
-                        >
-                          {isAr ? "قيد التنفيذ" : "Processing"}
-                        </button>
-                      )}
                       <button
                         type="button"
-                        disabled={busyId === order.id}
-                        onClick={() => handleTransition(order.id, "completed")}
-                        className="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#050507] px-3 py-2 text-xs font-bold inline-flex items-center gap-1"
+                        onClick={() => setSelectedOrderId(order.id)}
+                        className={ADMIN_BTN_SECONDARY_CLS}
                       >
-                        {busyId === order.id && (
-                          <Loader2 className="w-3 h-3 animate-spin" />
-                        )}
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        <span>{isAr ? "إتمام" : "Complete"}</span>
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busyId === order.id}
-                        onClick={() => handleTransition(order.id, "rejected")}
-                        className="rounded-xl border border-rose-500/35 bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 px-3 py-2 text-xs font-semibold inline-flex items-center gap-1"
-                      >
-                        <XCircle className="w-3.5 h-3.5" />
-                        <span>{isAr ? "رفض + استرداد" : "Reject & Refund"}</span>
+                        {isAr ? "إدارة الطلب" : "Open"}
                       </button>
                     </div>
                   </div>
-                )}
-              </div>
-            );
-          })
+                );
+              })}
+            </div>
+          </>
         )}
       </div>
+
+      {/* Slide-Over Order Details & Fulfillment Drawer */}
+      <AdminDrawer
+        open={Boolean(activeOrder)}
+        onClose={() => setSelectedOrderId(null)}
+        title={
+          activeOrder
+            ? `${isAr ? "طلب" : "Order"} #${activeOrder.order_number}`
+            : ""
+        }
+        subtitle={activeOrder?.user_email}
+      >
+        {activeOrder && (
+          <div className="space-y-5">
+            <div className={`${ADMIN_SUBCARD_CLS} p-4 space-y-2.5`}>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[13px] font-bold text-[#E5EDF7]">
+                  {isAr ? activeOrder.product_name_ar : activeOrder.product_name_en}
+                </span>
+                <span
+                  className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                    STATUS_BADGE_CLS[activeOrder.status] ||
+                    "border-[#243044] text-[#94A3B8]"
+                  }`}
+                >
+                  {activeOrder.status}
+                </span>
+              </div>
+              <p className="text-[13px] text-emerald-400 font-medium">
+                {isAr ? activeOrder.package_label_ar : activeOrder.package_label_en}
+              </p>
+              <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#243044] text-[12px] font-mono tabular-nums">
+                <div>
+                  <span className="block text-[#94A3B8] font-sans">
+                    {isAr ? "سعر البيع" : "Price"}
+                  </span>
+                  <strong dir="ltr" className="text-[#E5EDF7]">
+                    ${activeOrder.total_price_usd.toFixed(2)}
+                  </strong>
+                </div>
+                <div>
+                  <span className="block text-[#94A3B8] font-sans">
+                    {isAr ? "التكلفة" : "Cost"}
+                  </span>
+                  <strong dir="ltr" className="text-[#94A3B8]">
+                    ${activeOrder.total_cost_usd.toFixed(4)}
+                  </strong>
+                </div>
+                <div>
+                  <span className="block text-[#94A3B8] font-sans">
+                    {isAr ? "الصافي" : "Net"}
+                  </span>
+                  <strong dir="ltr" className="text-emerald-400">
+                    $
+                    {(
+                      activeOrder.total_price_usd - activeOrder.total_cost_usd
+                    ).toFixed(2)}
+                  </strong>
+                </div>
+              </div>
+            </div>
+
+            {/* Target Inputs Copy Box */}
+            {Object.keys(activeOrder.target_inputs || {}).length > 0 && (
+              <div className={`${ADMIN_SUBCARD_CLS} p-4 space-y-2.5`}>
+                <h4 className="text-[13px] font-bold text-[#E5EDF7]">
+                  {isAr ? "بيانات الشحن المدخلة" : "Target Inputs"}
+                </h4>
+                <div className="space-y-2">
+                  {Object.entries(activeOrder.target_inputs || {}).map(([k, v]) => (
+                    <div
+                      key={k}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-[#243044] bg-[#111827] px-3 py-2"
+                    >
+                      <span className="text-[12px] text-[#94A3B8]">{k}</span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          void copyText(`drawer-${activeOrder.id}-${k}`, v)
+                        }
+                        dir="ltr"
+                        className="font-mono text-[13px] font-semibold text-emerald-300 inline-flex items-center gap-1.5"
+                      >
+                        <span>{v}</span>
+                        {copiedKey === `drawer-${activeOrder.id}-${k}` ? (
+                          <Check className="w-3.5 h-3.5" />
+                        ) : (
+                          <Copy className="w-3.5 h-3.5" />
+                        )}
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {/* Supplier Tracking Box */}
+            {activeOrder.supplier_provider && (
+              <div className={`${ADMIN_SUBCARD_CLS} p-4 space-y-3`}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[13px] font-bold text-[#E5EDF7] inline-flex items-center gap-1.5">
+                    <Zap className="w-4 h-4 text-emerald-400" />
+                    <span>{activeOrder.supplier_provider}</span>
+                  </span>
+                  <span
+                    dir="ltr"
+                    className="font-mono text-[12px] text-[#94A3B8]"
+                  >
+                    {activeOrder.supplier_status || "queued"}
+                  </span>
+                </div>
+                {activeOrder.supplier_order_id && (
+                  <p dir="ltr" className="font-mono text-[12px] text-[#94A3B8]">
+                    Supplier ID: {activeOrder.supplier_order_id}
+                  </p>
+                )}
+                {activeOrder.supplier_order_id &&
+                  (activeOrder.status === "pending" ||
+                    activeOrder.status === "processing") && (
+                    <button
+                      type="button"
+                      disabled={syncingId === activeOrder.id}
+                      onClick={() => void handleSyncSupplier(activeOrder.id)}
+                      className={`${ADMIN_BTN_SECONDARY_CLS} w-full`}
+                    >
+                      <RefreshCw
+                        className={`w-4 h-4 text-emerald-400 ${
+                          syncingId === activeOrder.id ? "animate-spin" : ""
+                        }`}
+                      />
+                      <span>
+                        {isAr ? "تحديث حالة المورد (Sync Status)" : "Sync Supplier Status"}
+                      </span>
+                    </button>
+                  )}
+              </div>
+            )}
+
+            {/* Action Panel */}
+            {(activeOrder.status === "pending" ||
+              activeOrder.status === "processing") && (
+              <div className={`${ADMIN_SUBCARD_CLS} p-4 space-y-3`}>
+                <label className="text-[12px] font-medium text-[#94A3B8] block">
+                  {isAr
+                    ? "ملاحظة التسليم أو سبب الرفض (إلزامي عند الرفض)"
+                    : "Delivery note or rejection reason (required to reject)"}
+                </label>
+                <textarea
+                  rows={3}
+                  value={notes[activeOrder.id] || ""}
+                  onChange={(e) =>
+                    setNotes((prev) => ({
+                      ...prev,
+                      [activeOrder.id]: e.target.value,
+                    }))
+                  }
+                  placeholder={
+                    isAr ? "أدخل الملاحظة هنا..." : "Enter note or reason..."
+                  }
+                  className={ADMIN_INPUT_CLS}
+                />
+
+                <div className="flex flex-wrap gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={busyId === activeOrder.id}
+                    onClick={() =>
+                      void handleTransition(activeOrder.id, "completed")
+                    }
+                    className={`${ADMIN_BTN_PRIMARY_CLS} flex-1`}
+                  >
+                    {busyId === activeOrder.id ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <CheckCircle2 className="w-4 h-4" />
+                    )}
+                    <span>{isAr ? "إتمام الطلب" : "Complete"}</span>
+                  </button>
+
+                  {activeOrder.status === "pending" && (
+                    <button
+                      type="button"
+                      disabled={busyId === activeOrder.id}
+                      onClick={() =>
+                        void handleTransition(activeOrder.id, "processing")
+                      }
+                      className={ADMIN_BTN_SECONDARY_CLS}
+                    >
+                      {isAr ? "قيد التنفيذ" : "Processing"}
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    disabled={busyId === activeOrder.id}
+                    onClick={() =>
+                      void handleTransition(activeOrder.id, "rejected")
+                    }
+                    className={`${ADMIN_BTN_DANGER_CLS} w-full`}
+                  >
+                    <XCircle className="w-4 h-4" />
+                    <span>
+                      {isAr ? "رفض + استرداد 100% للمحفظة" : "Reject & 100% Refund"}
+                    </span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </AdminDrawer>
     </div>
   );
 }
@@ -306,8 +669,18 @@ export function AdminFinanceTab({
   const { lang, showToast } = useStore();
   const isAr = lang === "ar";
 
+  const [subTab, setSubTab] = useState<"deposits" | "channels" | "rates">(
+    "deposits"
+  );
+  const [depositFilter, setDepositFilter] = useState<"pending" | "all">("pending");
   const [depNotes, setDepNotes] = useState<Record<string, string>>({});
   const [busyDepId, setBusyDepId] = useState<string | null>(null);
+
+  const [editingMethodId, setEditingMethodId] = useState<string | null>(null);
+  const [methodEdits, setMethodEdits] = useState<
+    Record<string, PaymentMethodRecord>
+  >(() => Object.fromEntries(paymentMethods.map((m) => [m.id, { ...m }])));
+  const [savingMethodId, setSavingMethodId] = useState<string | null>(null);
 
   const [rateInput, setRateInput] = useState(String(settings.usd_to_syp_rate));
   const [savingRate, setSavingRate] = useState(false);
@@ -317,10 +690,20 @@ export function AdminFinanceTab({
   const [adjReason, setAdjReason] = useState("");
   const [savingAdj, setSavingAdj] = useState(false);
 
-  const [methodEdits, setMethodEdits] = useState<
-    Record<string, PaymentMethodRecord>
-  >(() => Object.fromEntries(paymentMethods.map((m) => [m.id, { ...m }])));
-  const [savingMethodId, setSavingMethodId] = useState<string | null>(null);
+  const pendingDepositsCount = deposits.filter(
+    (d) => d.status === "pending"
+  ).length;
+  const visibleDeposits = deposits.filter((d) =>
+    depositFilter === "pending" ? d.status === "pending" : true
+  );
+  const visibleMethods = paymentMethods.filter(
+    (pm) => pm.id !== "usdt" || pm.is_enabled
+  );
+  const activeChannel = editingMethodId
+    ? methodEdits[editingMethodId] ||
+      paymentMethods.find((m) => m.id === editingMethodId) ||
+      null
+    : null;
 
   const handlePreviewReceipt = async (path: string) => {
     const res = await getReceiptSignedUrlAction(path);
@@ -331,10 +714,7 @@ export function AdminFinanceTab({
     window.open(res.url, "_blank", "noopener,noreferrer");
   };
 
-  const handleDepositAction = async (
-    id: string,
-    approve: boolean
-  ) => {
+  const handleDepositAction = async (id: string, approve: boolean) => {
     setBusyDepId(id);
     try {
       const note = depNotes[id] || "";
@@ -352,11 +732,44 @@ export function AdminFinanceTab({
             ? "تم اعتماد الإيداع وإضافة الرصيد"
             : "Deposit approved and wallet credited"
           : isAr
-          ? "تم رفض الإيداع"
-          : "Deposit rejected"
+            ? "تم رفض الإيداع"
+            : "Deposit rejected"
       );
     } finally {
       setBusyDepId(null);
+    }
+  };
+
+  const handleSaveMethod = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeChannel) return;
+    setSavingMethodId(activeChannel.id);
+    try {
+      const res = await adminUpdatePaymentMethodAction(
+        {
+          id: activeChannel.id,
+          accountAddress: activeChannel.account_address,
+          accountLabelAr: activeChannel.account_label_ar,
+          accountLabelEn: activeChannel.account_label_en,
+          instructionsAr: activeChannel.instructions_ar,
+          instructionsEn: activeChannel.instructions_en,
+          feePercent: activeChannel.fee_percent,
+          bonusPercent: activeChannel.bonus_percent,
+          minDepositUsd: activeChannel.min_deposit_usd,
+          maxDepositUsd: activeChannel.max_deposit_usd,
+          isEnabled: activeChannel.is_enabled,
+        },
+        lang
+      );
+      if (!res.ok) {
+        showToast(res.error, "error");
+        return;
+      }
+      setEditingMethodId(null);
+      router.refresh();
+      showToast(isAr ? "تم حفظ إعدادات البوابة" : "Payment channel saved");
+    } finally {
+      setSavingMethodId(null);
     }
   };
 
@@ -396,38 +809,6 @@ export function AdminFinanceTab({
     }
   };
 
-  const handleSaveMethod = async (id: string) => {
-    const m = methodEdits[id];
-    if (!m) return;
-    setSavingMethodId(id);
-    try {
-      const res = await adminUpdatePaymentMethodAction(
-        {
-          id: m.id,
-          accountAddress: m.account_address,
-          accountLabelAr: m.account_label_ar,
-          accountLabelEn: m.account_label_en,
-          instructionsAr: m.instructions_ar,
-          instructionsEn: m.instructions_en,
-          feePercent: m.fee_percent,
-          bonusPercent: m.bonus_percent,
-          minDepositUsd: m.min_deposit_usd,
-          maxDepositUsd: m.max_deposit_usd,
-          isEnabled: m.is_enabled,
-        },
-        lang
-      );
-      if (!res.ok) {
-        showToast(res.error, "error");
-        return;
-      }
-      router.refresh();
-      showToast(isAr ? "تم حفظ إعدادات بوابة الدفع" : "Payment method updated");
-    } finally {
-      setSavingMethodId(null);
-    }
-  };
-
   const handleManualAdjust = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavingAdj(true);
@@ -452,400 +833,560 @@ export function AdminFinanceTab({
   };
 
   return (
-    <div className="space-y-6">
-      {/* Live Rate + Manual Balance Adjustment */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-        <form
-          onSubmit={handleSaveExchangeRate}
-          className="rounded-2xl border border-white/[0.09] bg-[#0B0B0F] p-5 space-y-3"
+    <div className="space-y-5">
+      {/* Sub-Tabs Navigation */}
+      <div className={`${ADMIN_CARD_CLS} p-2 flex flex-wrap gap-1.5`}>
+        <button
+          type="button"
+          onClick={() => setSubTab("deposits")}
+          className={`rounded-xl px-4 py-2 text-[13px] font-semibold transition-colors ${
+            subTab === "deposits"
+              ? "bg-emerald-500/15 border border-emerald-500/35 text-emerald-300"
+              : "text-[#94A3B8] hover:text-[#E5EDF7] hover:bg-[#182234]"
+          }`}
         >
-          <h3 className="text-sm font-bold flex items-center gap-2">
-            <RefreshCw className="w-4 h-4 text-emerald-400" />
-            <span>{isAr ? "سعر صرف الدولار (USD → SYP)" : "Live Exchange Rate"}</span>
-          </h3>
-          <div className="flex gap-2">
-            <input
-              type="number"
-              step="1"
-              min="1"
-              dir="ltr"
-              required
-              value={rateInput}
-              onChange={(e) => setRateInput(e.target.value)}
-              className="flex-1 rounded-xl border border-white/10 bg-[#050507] px-3.5 py-2.5 text-sm font-mono text-white"
-            />
-            <button
-              type="submit"
-              disabled={savingRate}
-              className="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#050507] px-4 py-2.5 text-xs font-bold transition-colors"
-            >
-              {savingRate ? "..." : isAr ? "تحديث السعر" : "Save Rate"}
-            </button>
-          </div>
-        </form>
-
-        <form
-          onSubmit={handleManualAdjust}
-          className="rounded-2xl border border-white/[0.09] bg-[#0B0B0F] p-5 space-y-3"
-        >
-          <h3 className="text-sm font-bold flex items-center gap-2">
-            <Wallet className="w-4 h-4 text-emerald-400" />
-            <span>{isAr ? "تعديل رصيد عميل يدوياً (بسبب موثق)" : "Manual Balance Adjustment"}</span>
-          </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-            <select
-              value={adjUserId}
-              onChange={(e) => setAdjUserId(e.target.value)}
-              className="sm:col-span-2 rounded-xl border border-white/10 bg-[#050507] px-3 py-2 text-xs text-white"
-            >
-              {users.map((u) => (
-                <option key={u.id} value={u.id}>
-                  {u.email} (${u.balance_usd.toFixed(2)})
-                </option>
-              ))}
-            </select>
-            <input
-              type="number"
-              step="0.01"
-              required
-              dir="ltr"
-              value={adjAmount}
-              onChange={(e) => setAdjAmount(e.target.value)}
-              placeholder="+10 or -5"
-              className="rounded-xl border border-white/10 bg-[#050507] px-3 py-2 text-xs font-mono text-white"
-            />
-          </div>
-          <div className="flex gap-2">
-            <input
-              type="text"
-              required
-              value={adjReason}
-              onChange={(e) => setAdjReason(e.target.value)}
-              placeholder={isAr ? "السبب الإلزامي للتعديل..." : "Mandatory audit reason..."}
-              className="flex-1 rounded-xl border border-white/10 bg-[#050507] px-3 py-2 text-xs text-white"
-            />
-            <button
-              type="submit"
-              disabled={savingAdj}
-              className="rounded-xl bg-white hover:bg-emerald-400 text-[#050507] px-4 py-2 text-xs font-bold transition-colors"
-            >
-              {savingAdj ? "..." : isAr ? "تنفيذ" : "Apply"}
-            </button>
-          </div>
-        </form>
-      </div>
-
-      {/* Deposits Queue */}
-      <div className="rounded-2xl border border-white/[0.09] bg-[#0B0B0F] p-5 space-y-3">
-        <h3 className="text-sm font-bold">
-          {isAr ? "طلبات الإيداع والمراجعة" : "Deposits Review Queue"} ({deposits.length})
-        </h3>
-        <div className="space-y-2.5">
-          {deposits.map((dep) => (
-            <div
-              key={dep.id}
-              className="rounded-xl border border-white/[0.08] bg-[#050507] p-4 space-y-3"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span dir="ltr" className="font-mono text-xs font-bold text-white">
-                      #{dep.deposit_code}
-                    </span>
-                    <span dir="ltr" className="text-xs text-zinc-400">
-                      {dep.user_email}
-                    </span>
-                    <span className="rounded-full border border-white/12 px-2 py-0.5 text-[10px]">
-                      {dep.status}
-                    </span>
-                    <span className="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] text-zinc-300">
-                      {dep.verification_source === "txid_trc20" ||
-                      dep.verification_source === "txid_bep20"
-                        ? isAr
-                          ? "تلقائي 24/7"
-                          : "Auto TXID"
-                        : dep.verification_source === "oxapay_webhook"
-                        ? "OxaPay 24/7"
-                        : dep.verification_source === "oxapay_pending"
-                        ? isAr
-                          ? "بانتظار الدفع"
-                          : "Awaiting Pay"
-                        : isAr
-                        ? "يدوي"
-                        : "Manual"}
-                    </span>
-                  </div>
-                  <p className="text-xs text-zinc-300">
-                    {dep.payment_method.toUpperCase()} ·{" "}
-                    <code dir="ltr" className="font-mono text-emerald-300">
-                      {dep.transaction_ref}
-                    </code>
-                  </p>
-                  {dep.user_note && (
-                    <p className="text-[11px] text-zinc-400">{dep.user_note}</p>
-                  )}
-                </div>
-
-                <div className="text-end tabular-nums">
-                  <span className="block text-sm font-bold text-emerald-400">
-                    +${dep.net_credit_usd.toFixed(2)}
-                  </span>
-                  <span className="text-[10px] text-zinc-400">
-                    Sent: ${dep.amount_usd.toFixed(2)}
-                  </span>
-                  {dep.receipt_path && (
-                    <button
-                      type="button"
-                      onClick={() => handlePreviewReceipt(dep.receipt_path)}
-                      className="mt-1 inline-flex items-center gap-1 text-[11px] text-white hover:text-emerald-400 underline"
-                    >
-                      <ExternalLink className="w-3 h-3" />
-                      <span>{isAr ? "فتح صورة الإيصال" : "Preview Receipt"}</span>
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              {dep.status === "pending" && (
-                <div className="flex flex-col sm:flex-row gap-2 pt-2 border-t border-white/[0.07]">
-                  <input
-                    type="text"
-                    value={depNotes[dep.id] || ""}
-                    onChange={(e) =>
-                      setDepNotes((prev) => ({
-                        ...prev,
-                        [dep.id]: e.target.value,
-                      }))
-                    }
-                    placeholder={
-                      isAr
-                        ? "ملاحظة (أو سبب الرفض الإلزامي عند الرفض)"
-                        : "Note or rejection reason"
-                    }
-                    className="flex-1 rounded-xl border border-white/10 bg-[#0B0B0F] px-3 py-2 text-xs text-white"
-                  />
-                  <div className="flex gap-1.5">
-                    <button
-                      type="button"
-                      disabled={busyDepId === dep.id}
-                      onClick={() => handleDepositAction(dep.id, true)}
-                      className="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#050507] px-3.5 py-2 text-xs font-bold"
-                    >
-                      {isAr ? "اعتماد وشحن" : "Approve"}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busyDepId === dep.id}
-                      onClick={() => handleDepositAction(dep.id, false)}
-                      className="rounded-xl border border-rose-500/35 bg-rose-500/15 hover:bg-rose-500/25 text-rose-200 px-3.5 py-2 text-xs font-semibold"
-                    >
-                      {isAr ? "رفض" : "Reject"}
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Payment Methods Configuration */}
-      <div className="rounded-2xl border border-white/[0.09] bg-[#0B0B0F] p-5 space-y-4">
-        <h3 className="text-sm font-bold">
           {isAr
-            ? "إدارة بوابات الإيداع وعناوين الاستلام"
-            : "Payment Channels & Fees"}
-        </h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {paymentMethods
-            .filter((pm) => pm.id !== "usdt" || pm.is_enabled)
-            .map((orig) => {
-            const m = methodEdits[orig.id] || orig;
-            const isOxaPay = m.id === "oxapay";
+            ? `طلبات الإيداع (${pendingDepositsCount} معلّقة)`
+            : `Deposits (${pendingDepositsCount} pending)`}
+        </button>
+        <button
+          type="button"
+          onClick={() => setSubTab("channels")}
+          className={`rounded-xl px-4 py-2 text-[13px] font-semibold transition-colors ${
+            subTab === "channels"
+              ? "bg-emerald-500/15 border border-emerald-500/35 text-emerald-300"
+              : "text-[#94A3B8] hover:text-[#E5EDF7] hover:bg-[#182234]"
+          }`}
+        >
+          {isAr
+            ? `بوابات الإيداع (${visibleMethods.length})`
+            : `Payment Channels (${visibleMethods.length})`}
+        </button>
+        <button
+          type="button"
+          onClick={() => setSubTab("rates")}
+          className={`rounded-xl px-4 py-2 text-[13px] font-semibold transition-colors ${
+            subTab === "rates"
+              ? "bg-emerald-500/15 border border-emerald-500/35 text-emerald-300"
+              : "text-[#94A3B8] hover:text-[#E5EDF7] hover:bg-[#182234]"
+          }`}
+        >
+          {isAr ? "سعر الصرف وتعديل رصيد" : "Exchange Rate & Balance"}
+        </button>
+      </div>
+
+      {/* Sub-Tab 1: Deposits Queue */}
+      {subTab === "deposits" && (
+        <div className={`${ADMIN_CARD_CLS} p-4 sm:p-5 space-y-4`}>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-[14px] font-bold text-[#E5EDF7]">
+              {isAr ? "مراجعة طلبات الإيداع" : "Deposit Review Queue"}
+            </h3>
+            <div className="flex gap-1.5">
+              <button
+                type="button"
+                onClick={() => setDepositFilter("pending")}
+                className={`rounded-full border px-3 py-1 text-[12px] font-medium ${
+                  depositFilter === "pending"
+                    ? "border-emerald-500/45 bg-emerald-500/15 text-emerald-300"
+                    : "border-[#243044] bg-[#182234] text-[#94A3B8]"
+                }`}
+              >
+                {isAr ? `المعلقة (${pendingDepositsCount})` : `Pending (${pendingDepositsCount})`}
+              </button>
+              <button
+                type="button"
+                onClick={() => setDepositFilter("all")}
+                className={`rounded-full border px-3 py-1 text-[12px] font-medium ${
+                  depositFilter === "all"
+                    ? "border-emerald-500/45 bg-emerald-500/15 text-emerald-300"
+                    : "border-[#243044] bg-[#182234] text-[#94A3B8]"
+                }`}
+              >
+                {isAr ? `السجل الكامل (${deposits.length})` : `All (${deposits.length})`}
+              </button>
+            </div>
+          </div>
+
+          {visibleDeposits.length === 0 ? (
+            <p className="py-10 text-center text-[13px] text-[#94A3B8]">
+              {isAr ? "لا توجد إيداعات ضمن هذا الفلتر حالياً." : "No deposits match this filter."}
+            </p>
+          ) : (
+            <div className="space-y-3">
+              {visibleDeposits.map((dep) => (
+                <div
+                  key={dep.id}
+                  className={`${ADMIN_SUBCARD_CLS} p-4 space-y-3`}
+                >
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span
+                          dir="ltr"
+                          className="font-mono text-[13px] font-bold text-[#E5EDF7]"
+                        >
+                          #{dep.deposit_code}
+                        </span>
+                        <span dir="ltr" className="text-[12px] text-[#94A3B8]">
+                          {dep.user_email}
+                        </span>
+                        <span
+                          className={`rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${
+                            STATUS_BADGE_CLS[dep.status] ||
+                            "border-[#243044] text-[#94A3B8]"
+                          }`}
+                        >
+                          {dep.status}
+                        </span>
+                        <span className="rounded-full border border-[#334155] bg-[#111827] px-2.5 py-0.5 text-[11px] text-[#94A3B8]">
+                          {dep.verification_source === "txid_trc20" ||
+                          dep.verification_source === "txid_bep20"
+                            ? isAr
+                              ? "تلقائي 24/7"
+                              : "Auto TXID"
+                            : dep.verification_source === "oxapay_webhook"
+                              ? "OxaPay 24/7"
+                              : isAr
+                                ? "يدوي"
+                                : "Manual"}
+                        </span>
+                      </div>
+                      <p className="text-[13px] text-[#E5EDF7]">
+                        {dep.payment_method.toUpperCase()} ·{" "}
+                        <code dir="ltr" className="font-mono text-emerald-300">
+                          {dep.transaction_ref}
+                        </code>
+                      </p>
+                      {dep.user_note && (
+                        <p className="text-[12px] text-[#94A3B8]">{dep.user_note}</p>
+                      )}
+                    </div>
+
+                    <div className="text-end tabular-nums">
+                      <span
+                        dir="ltr"
+                        className="block text-[15px] font-bold text-emerald-400 font-mono"
+                      >
+                        +${dep.net_credit_usd.toFixed(2)}
+                      </span>
+                      <span dir="ltr" className="text-[11px] text-[#94A3B8]">
+                        Sent: ${dep.amount_usd.toFixed(2)}
+                      </span>
+                      {dep.receipt_path && (
+                        <button
+                          type="button"
+                          onClick={() => void handlePreviewReceipt(dep.receipt_path)}
+                          className="mt-1.5 inline-flex items-center gap-1 text-[12px] text-emerald-300 hover:underline"
+                        >
+                          <ExternalLink className="w-3.5 h-3.5" />
+                          <span>{isAr ? "معاينة الإيصال" : "Preview Receipt"}</span>
+                        </button>
+                      )}
+                    </div>
+                  </div>
+
+                  {dep.status === "pending" && (
+                    <div className="flex flex-col sm:flex-row gap-2 pt-3 border-t border-[#243044]">
+                      <input
+                        type="text"
+                        value={depNotes[dep.id] || ""}
+                        onChange={(e) =>
+                          setDepNotes((prev) => ({
+                            ...prev,
+                            [dep.id]: e.target.value,
+                          }))
+                        }
+                        placeholder={
+                          isAr
+                            ? "ملاحظة (أو سبب الرفض الإلزامي عند الرفض)"
+                            : "Note or rejection reason"
+                        }
+                        className={ADMIN_INPUT_CLS}
+                      />
+                      <div className="flex gap-2 shrink-0">
+                        <button
+                          type="button"
+                          disabled={busyDepId === dep.id}
+                          onClick={() => void handleDepositAction(dep.id, true)}
+                          className={ADMIN_BTN_PRIMARY_CLS}
+                        >
+                          {isAr ? "اعتماد وشحن" : "Approve"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={busyDepId === dep.id}
+                          onClick={() => void handleDepositAction(dep.id, false)}
+                          className={ADMIN_BTN_DANGER_CLS}
+                        >
+                          {isAr ? "رفض" : "Reject"}
+                        </button>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Sub-Tab 2: Payment Channels (Clean Cards + Slide-Over Drawer) */}
+      {subTab === "channels" && (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {visibleMethods.map((m) => {
             const isAuto = m.mode === "auto";
             return (
               <div
                 key={m.id}
-                className="rounded-xl border border-white/[0.08] bg-[#050507] p-4 space-y-3"
+                className={`${ADMIN_CARD_CLS} p-4 flex flex-col justify-between gap-4`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="min-w-0 flex items-center gap-1.5 flex-wrap">
-                    <span className="text-xs font-bold text-white">
-                      {isAr ? m.name_ar : m.name_en}
-                    </span>
-                    <span
-                      className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[9px] font-semibold ${
-                        isAuto
-                          ? "border-emerald-500/30 bg-emerald-500/12 text-emerald-300"
-                          : "border-white/10 bg-white/[0.04] text-zinc-400"
+                <div className="space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="space-y-1">
+                      <h4 className="text-[14px] font-bold text-[#E5EDF7]">
+                        {isAr ? m.name_ar : m.name_en}
+                      </h4>
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+                            isAuto
+                              ? "border-emerald-500/35 bg-emerald-500/12 text-emerald-300"
+                              : "border-[#243044] bg-[#182234] text-[#94A3B8]"
+                          }`}
+                        >
+                          {isAuto && <Zap className="w-3 h-3" />}
+                          <span>
+                            {isAuto
+                              ? isAr
+                                ? "آلي 24/7"
+                                : "Auto 24/7"
+                              : isAr
+                                ? "يدوي"
+                                : "Manual"}
+                          </span>
+                        </span>
+                        <span
+                          className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+                            m.is_enabled
+                              ? "border-emerald-500/35 bg-emerald-500/12 text-emerald-300"
+                              : "border-[#243044] bg-[#182234] text-[#64748B]"
+                          }`}
+                        >
+                          {m.is_enabled
+                            ? isAr
+                              ? "مفعّل"
+                              : "Enabled"
+                            : isAr
+                              ? "معطّل"
+                              : "Disabled"}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  {m.id === "oxapay" ? (
+                    <div
+                      className={`rounded-xl border px-3 py-2 text-[12px] flex items-center gap-2 ${
+                        oxapayConfigured
+                          ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
+                          : "border-rose-500/30 bg-rose-500/10 text-rose-200"
                       }`}
                     >
-                      {isAuto && <Zap className="w-2.5 h-2.5" />}
-                      <span>
-                        {isAuto
-                          ? isAr
-                            ? "آلي 24/7"
-                            : "Auto 24/7"
-                          : isAr
-                          ? "يدوي"
-                          : "Manual"}
-                      </span>
-                    </span>
-                  </div>
-                  <label className="inline-flex items-center gap-1.5 text-xs shrink-0">
-                    <input
-                      type="checkbox"
-                      checked={m.is_enabled}
-                      onChange={(e) =>
-                        setMethodEdits((prev) => ({
-                          ...prev,
-                          [m.id]: { ...m, is_enabled: e.target.checked },
-                        }))
-                      }
-                    />
-                    <span className={m.is_enabled ? "text-emerald-400" : "text-zinc-500"}>
-                      {m.is_enabled
-                        ? isAr
-                          ? "مفعّل"
-                          : "Enabled"
-                        : isAr
-                        ? "معطّل"
-                        : "Disabled"}
-                    </span>
-                  </label>
-                </div>
-
-                {isOxaPay ? (
-                  <div
-                    className={`rounded-lg border px-3 py-2 text-[11px] flex items-center justify-between gap-2 ${
-                      oxapayConfigured
-                        ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-300"
-                        : "border-rose-500/30 bg-rose-500/10 text-rose-200"
-                    }`}
-                  >
-                    <span className="inline-flex items-center gap-1.5">
                       {oxapayConfigured ? (
-                        <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                        <ShieldCheck className="w-4 h-4 shrink-0" />
                       ) : (
-                        <ShieldAlert className="w-3.5 h-3.5 shrink-0" />
+                        <ShieldAlert className="w-4 h-4 shrink-0" />
                       )}
                       <span>
                         {oxapayConfigured
                           ? isAr
-                            ? "مفتاح OXAPAY_MERCHANT_API_KEY مهيأ وجاهز"
-                            : "OXAPAY_MERCHANT_API_KEY configured"
+                            ? "مفتاح OxaPay مهياً وجاهز"
+                            : "OxaPay key configured"
                           : isAr
-                          ? "OXAPAY_MERCHANT_API_KEY غير مضاف في الخادم بعد"
-                          : "OXAPAY_MERCHANT_API_KEY missing on server"}
+                            ? "مفتاح OxaPay غير مضاف بعد"
+                            : "OxaPay API key missing"}
                       </span>
-                    </span>
-                  </div>
-                ) : (
-                  <input
-                    type="text"
-                    dir="ltr"
-                    value={m.account_address}
-                    onChange={(e) =>
-                      setMethodEdits((prev) => ({
-                        ...prev,
-                        [m.id]: { ...m, account_address: e.target.value },
-                      }))
-                    }
-                    placeholder={
-                      m.id === "usdt_trc20"
-                        ? "TRON Address (T...)"
-                        : m.id === "usdt_bep20"
-                        ? "BSC Address (0x...)"
-                        : isAr
-                        ? "عنوان المحفظة / رقم الاستلام"
-                        : "Wallet address / Account"
-                    }
-                    className="w-full rounded-lg border border-white/10 bg-[#0B0B0F] px-3 py-2 text-xs font-mono text-white"
-                  />
-                )}
+                    </div>
+                  ) : (
+                    <p
+                      dir="ltr"
+                      className="rounded-xl border border-[#243044] bg-[#182234] px-3 py-2 font-mono text-[12px] text-[#94A3B8] truncate"
+                    >
+                      {m.account_address || (isAr ? "لم يُحدد عنوان بعد" : "No address set")}
+                    </p>
+                  )}
 
-                <div className="grid grid-cols-4 gap-2 text-[10px]">
-                  <div>
-                    <span className="text-zinc-400 block mb-1">Fee %</span>
-                    <input
-                      type="number"
-                      step="0.1"
-                      dir="ltr"
-                      value={m.fee_percent}
-                      onChange={(e) =>
-                        setMethodEdits((prev) => ({
-                          ...prev,
-                          [m.id]: { ...m, fee_percent: Number(e.target.value) },
-                        }))
-                      }
-                      className="w-full rounded-lg border border-white/10 bg-[#0B0B0F] px-2 py-1.5 text-xs text-white"
-                    />
-                  </div>
-                  <div>
-                    <span className="text-zinc-400 block mb-1">Bonus %</span>
-                    <input
-                      type="number"
-                      step="0.1"
-                      dir="ltr"
-                      value={m.bonus_percent}
-                      onChange={(e) =>
-                        setMethodEdits((prev) => ({
-                          ...prev,
-                          [m.id]: { ...m, bonus_percent: Number(e.target.value) },
-                        }))
-                      }
-                      className="w-full rounded-lg border border-white/10 bg-[#0B0B0F] px-2 py-1.5 text-xs text-white"
-                    />
-                  </div>
-                  <div>
-                    <span className="text-zinc-400 block mb-1">Min $</span>
-                    <input
-                      type="number"
-                      dir="ltr"
-                      value={m.min_deposit_usd}
-                      onChange={(e) =>
-                        setMethodEdits((prev) => ({
-                          ...prev,
-                          [m.id]: { ...m, min_deposit_usd: Number(e.target.value) },
-                        }))
-                      }
-                      className="w-full rounded-lg border border-white/10 bg-[#0B0B0F] px-2 py-1.5 text-xs text-white"
-                    />
-                  </div>
-                  <div>
-                    <span className="text-zinc-400 block mb-1">Max $</span>
-                    <input
-                      type="number"
-                      dir="ltr"
-                      value={m.max_deposit_usd}
-                      onChange={(e) =>
-                        setMethodEdits((prev) => ({
-                          ...prev,
-                          [m.id]: { ...m, max_deposit_usd: Number(e.target.value) },
-                        }))
-                      }
-                      className="w-full rounded-lg border border-white/10 bg-[#0B0B0F] px-2 py-1.5 text-xs text-white"
-                    />
+                  <div className="grid grid-cols-2 gap-2 text-[12px] text-[#94A3B8] font-mono tabular-nums">
+                    <span dir="ltr">Fee: {m.fee_percent}%</span>
+                    <span dir="ltr">Bonus: {m.bonus_percent}%</span>
+                    <span dir="ltr">Min: ${m.min_deposit_usd}</span>
+                    <span dir="ltr">Max: ${m.max_deposit_usd}</span>
                   </div>
                 </div>
 
                 <button
                   type="button"
-                  disabled={savingMethodId === m.id}
-                  onClick={() => handleSaveMethod(m.id)}
-                  className="w-full rounded-lg bg-white hover:bg-emerald-400 text-[#050507] py-2 text-xs font-bold transition-colors"
+                  onClick={() => setEditingMethodId(m.id)}
+                  className={`${ADMIN_BTN_SECONDARY_CLS} w-full`}
                 >
-                  {savingMethodId === m.id
-                    ? "..."
-                    : isAr
-                    ? "حفظ البوابة"
-                    : "Save Channel"}
+                  <Edit3 className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>{isAr ? "تعديل إعدادات البوابة" : "Edit Channel"}</span>
                 </button>
               </div>
             );
           })}
         </div>
-      </div>
+      )}
+
+      {/* Sub-Tab 3: Exchange Rate & Balance Adjustment */}
+      {subTab === "rates" && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+          <form
+            onSubmit={handleSaveExchangeRate}
+            className={`${ADMIN_CARD_CLS} p-5 space-y-4`}
+          >
+            <h3 className="text-[14px] font-bold text-[#E5EDF7] flex items-center gap-2">
+              <RefreshCw className="w-4 h-4 text-emerald-400" />
+              <span>{isAr ? "سعر صرف الدولار (USD → SYP)" : "Live Exchange Rate"}</span>
+            </h3>
+            <div className="flex gap-2.5">
+              <input
+                type="number"
+                step="1"
+                min="1"
+                dir="ltr"
+                required
+                value={rateInput}
+                onChange={(e) => setRateInput(e.target.value)}
+                className={`${ADMIN_INPUT_CLS} font-mono`}
+              />
+              <button
+                type="submit"
+                disabled={savingRate}
+                className={ADMIN_BTN_PRIMARY_CLS}
+              >
+                {savingRate ? "..." : isAr ? "حفظ" : "Save"}
+              </button>
+            </div>
+          </form>
+
+          <form
+            onSubmit={handleManualAdjust}
+            className={`${ADMIN_CARD_CLS} p-5 space-y-4`}
+          >
+            <h3 className="text-[14px] font-bold text-[#E5EDF7] flex items-center gap-2">
+              <Wallet className="w-4 h-4 text-emerald-400" />
+              <span>{isAr ? "تعديل رصيد عميل يدوياً (بسبب موثق)" : "Manual Balance Adjustment"}</span>
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <select
+                value={adjUserId}
+                onChange={(e) => setAdjUserId(e.target.value)}
+                className={`${ADMIN_INPUT_CLS} sm:col-span-2`}
+              >
+                {users.map((u) => (
+                  <option key={u.id} value={u.id}>
+                    {u.email} (${u.balance_usd.toFixed(2)})
+                  </option>
+                ))}
+              </select>
+              <input
+                type="number"
+                step="0.01"
+                required
+                dir="ltr"
+                value={adjAmount}
+                onChange={(e) => setAdjAmount(e.target.value)}
+                placeholder="+10 or -5"
+                className={`${ADMIN_INPUT_CLS} font-mono`}
+              />
+            </div>
+            <div className="flex gap-2.5">
+              <input
+                type="text"
+                required
+                value={adjReason}
+                onChange={(e) => setAdjReason(e.target.value)}
+                placeholder={isAr ? "السبب الإلزامي للتعديل..." : "Mandatory audit reason..."}
+                className={ADMIN_INPUT_CLS}
+              />
+              <button
+                type="submit"
+                disabled={savingAdj}
+                className={ADMIN_BTN_PRIMARY_CLS}
+              >
+                {savingAdj ? "..." : isAr ? "تنفيذ" : "Apply"}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Payment Channel Edit Drawer */}
+      <AdminDrawer
+        open={Boolean(activeChannel)}
+        onClose={() => setEditingMethodId(null)}
+        title={
+          activeChannel
+            ? isAr
+              ? `تعديل بوابة: ${activeChannel.name_ar}`
+              : `Edit Channel: ${activeChannel.name_en}`
+            : ""
+        }
+        footer={
+          <div className="flex justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={() => setEditingMethodId(null)}
+              className={ADMIN_BTN_SECONDARY_CLS}
+            >
+              {isAr ? "إلغاء" : "Cancel"}
+            </button>
+            <button
+              type="submit"
+              form="admin-payment-channel-form"
+              disabled={!activeChannel || savingMethodId === activeChannel.id}
+              className={ADMIN_BTN_PRIMARY_CLS}
+            >
+              {savingMethodId === activeChannel?.id && (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              )}
+              <span>{isAr ? "حفظ البوابة" : "Save Channel"}</span>
+            </button>
+          </div>
+        }
+      >
+        {activeChannel && (
+          <form
+            id="admin-payment-channel-form"
+            onSubmit={handleSaveMethod}
+            className="space-y-4"
+          >
+            <div className={`${ADMIN_SUBCARD_CLS} p-4 space-y-4`}>
+              <label className="inline-flex items-center gap-2 text-[13px] font-semibold text-[#E5EDF7] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={activeChannel.is_enabled}
+                  onChange={(e) =>
+                    setMethodEdits((prev) => ({
+                      ...prev,
+                      [activeChannel.id]: {
+                        ...activeChannel,
+                        is_enabled: e.target.checked,
+                      },
+                    }))
+                  }
+                  className="accent-emerald-500 w-4 h-4"
+                />
+                <span>
+                  {isAr ? "تفعيل هذه البوابة للعملاء" : "Enable payment channel"}
+                </span>
+              </label>
+
+              {activeChannel.id !== "oxapay" && (
+                <div className="space-y-1.5">
+                  <label className="text-[12px] text-[#94A3B8] block">
+                    {isAr ? "عنوان المحفظة / رقم الاستلام" : "Wallet / Account Address"}
+                  </label>
+                  <input
+                    type="text"
+                    dir="ltr"
+                    value={activeChannel.account_address}
+                    onChange={(e) =>
+                      setMethodEdits((prev) => ({
+                        ...prev,
+                        [activeChannel.id]: {
+                          ...activeChannel,
+                          account_address: e.target.value,
+                        },
+                      }))
+                    }
+                    className={`${ADMIN_INPUT_CLS} font-mono`}
+                  />
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <label className="text-[12px] text-[#94A3B8] block">Fee %</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    dir="ltr"
+                    value={activeChannel.fee_percent}
+                    onChange={(e) =>
+                      setMethodEdits((prev) => ({
+                        ...prev,
+                        [activeChannel.id]: {
+                          ...activeChannel,
+                          fee_percent: Number(e.target.value),
+                        },
+                      }))
+                    }
+                    className={`${ADMIN_INPUT_CLS} font-mono`}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[12px] text-[#94A3B8] block">Bonus %</label>
+                  <input
+                    type="number"
+                    step="0.1"
+                    dir="ltr"
+                    value={activeChannel.bonus_percent}
+                    onChange={(e) =>
+                      setMethodEdits((prev) => ({
+                        ...prev,
+                        [activeChannel.id]: {
+                          ...activeChannel,
+                          bonus_percent: Number(e.target.value),
+                        },
+                      }))
+                    }
+                    className={`${ADMIN_INPUT_CLS} font-mono`}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[12px] text-[#94A3B8] block">Min ($)</label>
+                  <input
+                    type="number"
+                    dir="ltr"
+                    value={activeChannel.min_deposit_usd}
+                    onChange={(e) =>
+                      setMethodEdits((prev) => ({
+                        ...prev,
+                        [activeChannel.id]: {
+                          ...activeChannel,
+                          min_deposit_usd: Number(e.target.value),
+                        },
+                      }))
+                    }
+                    className={`${ADMIN_INPUT_CLS} font-mono`}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-[12px] text-[#94A3B8] block">Max ($)</label>
+                  <input
+                    type="number"
+                    dir="ltr"
+                    value={activeChannel.max_deposit_usd}
+                    onChange={(e) =>
+                      setMethodEdits((prev) => ({
+                        ...prev,
+                        [activeChannel.id]: {
+                          ...activeChannel,
+                          max_deposit_usd: Number(e.target.value),
+                        },
+                      }))
+                    }
+                    className={`${ADMIN_INPUT_CLS} font-mono`}
+                  />
+                </div>
+              </div>
+            </div>
+          </form>
+        )}
+      </AdminDrawer>
     </div>
   );
 }

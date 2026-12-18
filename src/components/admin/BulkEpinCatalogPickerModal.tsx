@@ -175,19 +175,19 @@ export function BulkEpinCatalogPickerModal({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-3 sm:p-5">
-      <div className="w-full max-w-4xl max-h-[88vh] rounded-3xl border border-white/12 bg-[#0B0B0F] text-white shadow-2xl flex flex-col overflow-hidden">
+    <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-3 sm:p-5">
+      <div className="w-full max-w-4xl max-h-[88vh] rounded-2xl border border-[#243044] bg-[#111827] text-[#E5EDF7] shadow-2xl flex flex-col overflow-hidden">
         {/* Header */}
-        <div className="px-5 py-4 border-b border-white/10 flex items-center justify-between gap-3">
+        <div className="px-5 py-4 border-b border-[#243044] bg-[#131B29] flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 flex items-center justify-center">
               <Zap className="w-4 h-4" />
             </div>
             <div>
-              <h3 className="text-sm sm:text-base font-bold">
+              <h3 className="text-[14px] sm:text-[15px] font-bold text-[#E5EDF7]">
                 {isAr ? "متصفح كتالوج Bulk Epin الحي" : "Live Bulk Epin Catalog Picker"}
               </h3>
-              <p className="text-[11px] text-zinc-400">
+              <p className="text-[12px] text-[#94A3B8]">
                 {isAr
                   ? "اختر منتجاً ثم باقة لتعبئة معرف المورد والحقول وتكلفة الشراء الحية تلقائياً."
                   : "Browse live products and offers to auto-map supplier SKU, fields, and live cost."}
@@ -197,7 +197,7 @@ export function BulkEpinCatalogPickerModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 rounded-full bg-white/[0.06] text-zinc-400 hover:text-white"
+            className="w-9 h-9 rounded-xl border border-[#243044] bg-[#182234] hover:bg-[#1E293B] text-[#94A3B8] hover:text-[#E5EDF7] inline-flex items-center justify-center transition-colors"
             aria-label={isAr ? "إغلاق" : "Close"}
           >
             <X className="w-4 h-4" />
@@ -205,7 +205,7 @@ export function BulkEpinCatalogPickerModal({
         </div>
 
         {/* Kind Filter + Search */}
-        <div className="px-5 py-3 border-b border-white/[0.08] space-y-3 bg-[#050507]/70">
+        <div className="px-5 py-3 border-b border-[#243044] space-y-3 bg-[#0B0F17]">
           <div className="flex flex-wrap gap-1.5">
             {KIND_OPTIONS.map((k) => (
               <button
@@ -215,10 +215,10 @@ export function BulkEpinCatalogPickerModal({
                   setKind(k.id);
                   setSearch("");
                 }}
-                className={`rounded-full border px-3 py-1.5 text-[11px] font-semibold transition-colors ${
+                className={`rounded-full border px-3 py-1.5 text-[12px] font-semibold transition-colors ${
                   kind === k.id
-                    ? "border-emerald-400 bg-emerald-500 text-[#050507]"
-                    : "border-white/10 bg-white/[0.04] text-zinc-300 hover:border-white/25"
+                    ? "border-emerald-500 bg-emerald-500 text-[#052E16]"
+                    : "border-[#243044] bg-[#182234] text-[#94A3B8] hover:text-[#E5EDF7] hover:border-[#334155]"
                 }`}
               >
                 {isAr ? k.labelAr : k.labelEn}
@@ -235,7 +235,7 @@ export function BulkEpinCatalogPickerModal({
               className="flex gap-2"
             >
               <div className="relative flex-1">
-                <Search className="w-3.5 h-3.5 text-zinc-400 absolute start-3 top-1/2 -translate-y-1/2" />
+                <Search className="w-4 h-4 text-[#64748B] absolute start-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   value={search}
@@ -245,13 +245,13 @@ export function BulkEpinCatalogPickerModal({
                       ? "ابحث بالاسم (مثل PUBG أو Free Fire أو Steam أو PlayStation)..."
                       : "Search by product name (PUBG, Steam, PlayStation)..."
                   }
-                  className="w-full rounded-xl border border-white/12 bg-[#0B0B0F] ps-9 pe-3 py-2 text-xs text-white"
+                  className="w-full rounded-xl border border-[#243044] bg-[#182234] ps-9 pe-3 py-2 text-[13px] text-[#E5EDF7] placeholder:text-[#64748B] outline-none focus:border-emerald-500/70"
                 />
               </div>
               <button
                 type="submit"
                 disabled={loadingCatalog}
-                className="rounded-xl bg-white hover:bg-emerald-400 text-[#050507] px-4 py-2 text-xs font-bold transition-colors disabled:opacity-50"
+                className="rounded-xl bg-emerald-500 hover:bg-emerald-600 text-[#052E16] px-4 py-2 text-[13px] font-bold transition-colors disabled:opacity-50"
               >
                 {loadingCatalog ? "..." : isAr ? "بحث" : "Search"}
               </button>
@@ -262,7 +262,7 @@ export function BulkEpinCatalogPickerModal({
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-5 space-y-4">
           {errorMsg && (
-            <div className="rounded-xl border border-rose-500/35 bg-rose-500/12 px-4 py-3 text-xs text-rose-200">
+            <div className="rounded-xl border border-rose-500/35 bg-rose-500/12 px-4 py-3 text-[13px] text-rose-200">
               {errorMsg}
             </div>
           )}
@@ -270,17 +270,17 @@ export function BulkEpinCatalogPickerModal({
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
             {/* Products Column */}
             {!activeKindMeta?.directOffers && (
-              <div className="lg:col-span-5 rounded-2xl border border-white/10 bg-[#050507] p-3 space-y-2 max-h-[46vh] overflow-y-auto">
-                <p className="text-[11px] font-semibold text-zinc-400 px-1">
+              <div className="lg:col-span-5 rounded-2xl border border-[#243044] bg-[#0B0F17] p-3 space-y-2 max-h-[46vh] overflow-y-auto">
+                <p className="text-[12px] font-semibold text-[#94A3B8] px-1">
                   {isAr ? "المنتجات" : "Catalog Products"} ({catalogItems.length})
                 </p>
                 {loadingCatalog ? (
-                  <div className="py-12 flex items-center justify-center text-zinc-400 text-xs gap-2">
+                  <div className="py-12 flex items-center justify-center text-[#94A3B8] text-[13px] gap-2">
                     <Loader2 className="w-4 h-4 animate-spin text-emerald-400" />
                     <span>{isAr ? "جاري تحميل الكتالوج..." : "Loading catalog..."}</span>
                   </div>
                 ) : catalogItems.length === 0 ? (
-                  <p className="py-10 text-center text-xs text-zinc-500">
+                  <p className="py-10 text-center text-[13px] text-[#64748B]">
                     {isAr ? "لا توجد نتائج مطابقة." : "No products matched."}
                   </p>
                 ) : (
@@ -293,17 +293,17 @@ export function BulkEpinCatalogPickerModal({
                         onClick={() => void handleSelectEntry(entry)}
                         className={`w-full rounded-xl border p-2.5 text-start transition-colors flex items-center justify-between gap-2 ${
                           active
-                            ? "border-emerald-500/60 bg-emerald-500/10"
-                            : "border-white/[0.07] bg-[#0B0B0F] hover:border-white/20"
+                            ? "border-emerald-500/60 bg-emerald-500/12"
+                            : "border-[#243044] bg-[#111827] hover:bg-[#182234]"
                         }`}
                       >
                         <div className="min-w-0">
-                          <span className="block text-xs font-semibold text-white truncate">
+                          <span className="block text-[13px] font-semibold text-[#E5EDF7] truncate">
                             {entry.name}
                           </span>
                           <span
                             dir="ltr"
-                            className="block font-mono text-[10px] text-zinc-400 truncate"
+                            className="block font-mono text-[11px] text-[#94A3B8] truncate"
                           >
                             ID: {entry.id}
                             {entry.region ? ` · ${entry.region}` : ""}
@@ -322,10 +322,10 @@ export function BulkEpinCatalogPickerModal({
             <div
               className={`${
                 activeKindMeta?.directOffers ? "lg:col-span-12" : "lg:col-span-7"
-              } rounded-2xl border border-white/10 bg-[#050507] p-3.5 space-y-2.5 max-h-[46vh] overflow-y-auto`}
+              } rounded-2xl border border-[#243044] bg-[#0B0F17] p-3.5 space-y-2.5 max-h-[46vh] overflow-y-auto`}
             >
               <div className="flex items-center justify-between gap-2">
-                <p className="text-[11px] font-semibold text-zinc-400">
+                <p className="text-[12px] font-semibold text-[#94A3B8]">
                   {selectedEntry
                     ? `${selectedEntry.name} — ${isAr ? "العروض المتاحة" : "Offers"} (${offers.length})`
                     : `${isAr ? "الباقات والأسعار الحية" : "Live Offers"} (${offers.length})`}
@@ -333,18 +333,18 @@ export function BulkEpinCatalogPickerModal({
               </div>
 
               {offerNote && (
-                <p className="rounded-xl border border-white/[0.07] bg-[#0B0B0F] px-3 py-2 text-[11px] text-zinc-400">
+                <p className="rounded-xl border border-[#243044] bg-[#111827] px-3 py-2 text-[12px] text-[#94A3B8]">
                   {offerNote}
                 </p>
               )}
 
               {loadingOffers ? (
-                <div className="py-12 flex items-center justify-center text-zinc-400 text-xs gap-2">
+                <div className="py-12 flex items-center justify-center text-[#94A3B8] text-[13px] gap-2">
                   <Loader2 className="w-4 h-4 animate-spin text-emerald-400" />
                   <span>{isAr ? "جاري جلب الأسعار والحقول..." : "Loading live offers..."}</span>
                 </div>
               ) : offers.length === 0 ? (
-                <p className="py-12 text-center text-xs text-zinc-500">
+                <p className="py-12 text-center text-[13px] text-[#64748B]">
                   {activeKindMeta?.directOffers
                     ? isAr
                       ? "لا توجد عروض متاحة حالياً."
@@ -358,13 +358,13 @@ export function BulkEpinCatalogPickerModal({
                   {offers.map((offer) => (
                     <div
                       key={`${offer.kind}-${offer.productKey}-${offer.name}`}
-                      className="rounded-xl border border-white/[0.08] bg-[#0B0B0F] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      className="rounded-xl border border-[#243044] bg-[#111827] p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                     >
                       <div className="min-w-0 space-y-1">
-                        <p className="text-xs font-bold text-white leading-snug">
+                        <p className="text-[13px] font-bold text-[#E5EDF7] leading-snug">
                           {offer.name}
                         </p>
-                        <div className="flex flex-wrap gap-1.5 text-[10px] font-mono text-zinc-400">
+                        <div className="flex flex-wrap gap-1.5 text-[11px] font-mono text-[#94A3B8]">
                           <span dir="ltr">key: {offer.productKey}</span>
                           {offer.stock !== null && offer.stock !== undefined && (
                             <span
@@ -376,7 +376,7 @@ export function BulkEpinCatalogPickerModal({
                             </span>
                           )}
                           {offer.requiredFields.length > 0 && (
-                            <span className="text-zinc-300">
+                            <span className="text-[#E5EDF7]">
                               · fields: {offer.requiredFields.map((f) => f.key).join(", ")}
                             </span>
                           )}
@@ -386,7 +386,7 @@ export function BulkEpinCatalogPickerModal({
                       <div className="flex items-center gap-2.5 shrink-0">
                         <span
                           dir="ltr"
-                          className="font-mono text-xs font-bold text-emerald-400 tabular-nums"
+                          className="font-mono text-[13px] font-bold text-emerald-400 tabular-nums"
                         >
                           {offer.priceUsd > 0
                             ? `$${offer.priceUsd.toFixed(4)}`
@@ -412,7 +412,7 @@ export function BulkEpinCatalogPickerModal({
                             });
                             onClose();
                           }}
-                          className="rounded-xl bg-emerald-500 hover:bg-emerald-400 text-[#050507] px-3 py-1.5 text-xs font-bold transition-colors"
+                          className="rounded-xl bg-emerald-500 hover:bg-emerald-600 text-[#052E16] px-3 py-1.5 text-[12px] font-bold transition-colors"
                         >
                           {isAr ? "اعتماد الباقة" : "Select"}
                         </button>
