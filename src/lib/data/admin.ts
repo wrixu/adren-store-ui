@@ -1,11 +1,14 @@
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isOwnerAdminEmail } from "@/lib/auth/guards";
 import { isOxaPayConfigured } from "@/lib/crypto/oxapay";
+import { bulkEpinAdapter, normalizeBulkEpinMeta } from "@/lib/suppliers/bulkepin";
+import type { SupplierMetaConfig } from "@/lib/suppliers/types";
 import type {
   AdminAuditLogRecord,
   ApiKeyRecord,
   DeliveryType,
   DepositRecord,
+  FulfillmentMode,
   OrderRecord,
   PaymentMethodRecord,
   StoreCategory,
@@ -32,6 +35,12 @@ export interface AdminPackageItem {
   is_popular: boolean;
   is_active: boolean;
   sort_order: number;
+  fulfillment_mode: FulfillmentMode;
+  supplier_provider: string | null;
+  supplier_product_id: string | null;
+  supplier_meta: SupplierMetaConfig;
+  max_supplier_cost_usd: number | null;
+  auto_fallback_to_manual: boolean;
 }
 
 export interface AdminProductItem {
@@ -76,6 +85,20 @@ export interface AdminDigitalCodeRow {
 export interface AdminOrderItem extends OrderRecord {
   user_email: string;
   total_cost_usd: number;
+  supplier_provider: string | null;
+  supplier_order_id: string | null;
+  supplier_status: string | null;
+  supplier_cost_usd: number | null;
+}
+
+export interface BulkEpinHealthInfo {
+  configured: boolean;
+  ok: boolean;
+  balanceUsd: number | null;
+  currency: string;
+  webhookConfigured: boolean;
+  webhookEnabled: boolean;
+  error?: string;
 }
 
 export interface AdminDepositItem extends DepositRecord {
@@ -108,6 +131,7 @@ export async function getAdminDashboardData() {
     messagesRes,
     auditLogsRes,
     mfaStatusRes,
+    bulkEpinBalRes,
   ] = await Promise.all([
     admin.from("store_settings").select("*").eq("id", 1).maybeSingle(),
     admin.from("categories").select("*").order("sort_order", { ascending: true }),
@@ -129,6 +153,15 @@ export async function getAdminDashboardData() {
     admin.from("support_messages").select("*").order("created_at", { ascending: true }),
     admin.from("admin_audit_logs").select("*").order("created_at", { ascending: false }).limit(80),
     admin.rpc("get_admin_mfa_statuses"),
+    bulkEpinAdapter.isConfigured()
+      ? bulkEpinAdapter.getBalance().catch(() => ({
+          ok: false as const,
+          error: "Connection failed",
+        }))
+      : Promise.resolve({
+          ok: false as const,
+          error: "BULKEPIN_API_KEY missing",
+        }),
   ]);
 
   const settings: StoreSettings = settingsRes.data
@@ -210,6 +243,18 @@ export async function getAdminDashboardData() {
       is_popular: Boolean(row.is_popular),
       is_active: Boolean(row.is_active),
       sort_order: Number(row.sort_order ?? 0),
+      fulfillment_mode: (row.fulfillment_mode as FulfillmentMode) || "manual",
+      supplier_provider: row.supplier_provider ?? null,
+      supplier_product_id: row.supplier_product_id ?? null,
+      supplier_meta: normalizeBulkEpinMeta(
+        row.supplier_product_id,
+        row.supplier_meta
+      ),
+      max_supplier_cost_usd:
+        row.max_supplier_cost_usd !== null && row.max_supplier_cost_usd !== undefined
+          ? Number(row.max_supplier_cost_usd)
+          : null,
+      auto_fallback_to_manual: row.auto_fallback_to_manual !== false,
     };
     const arr = packagesByProduct.get(row.product_id) ?? [];
     arr.push(pkg);
@@ -273,6 +318,13 @@ export async function getAdminDashboardData() {
     refunded_at: o.refunded_at,
     processed_at: o.processed_at,
     created_at: o.created_at,
+    supplier_provider: o.supplier_provider ?? null,
+    supplier_order_id: o.supplier_order_id ?? null,
+    supplier_status: o.supplier_status ?? null,
+    supplier_cost_usd:
+      o.supplier_cost_usd !== null && o.supplier_cost_usd !== undefined
+        ? Number(o.supplier_cost_usd)
+        : null,
   }));
 
   const deposits: AdminDepositItem[] = (depositsRes.data ?? []).map((d) => ({
@@ -427,16 +479,49 @@ export async function getAdminDashboardData() {
 
   const lowStockAlerts = products.flatMap((prod) =>
     prod.packages
-      .filter((pkg) => pkg.is_active)
+      .filter((pkg) => pkg.is_active && pkg.fulfillment_mode !== "supplier_api")
       .map((pkg) => {
         const stock =
-          prod.delivery_type === "digital_code"
+          pkg.fulfillment_mode === "vault" || prod.delivery_type === "digital_code"
             ? pkg.available_codes_count
             : pkg.manual_stock;
         return { prod, pkg, stock };
       })
       .filter(({ pkg, stock }) => stock <= pkg.low_stock_threshold)
   );
+
+  const supplierHealth: { bulkepin: BulkEpinHealthInfo } = {
+    bulkepin: !bulkEpinAdapter.isConfigured()
+      ? {
+          configured: false,
+          ok: false,
+          balanceUsd: null,
+          currency: "USD",
+          webhookConfigured: false,
+          webhookEnabled: false,
+          error: "BULKEPIN_API_KEY missing",
+        }
+      : bulkEpinBalRes && bulkEpinBalRes.ok
+        ? {
+            configured: true,
+            ok: true,
+            balanceUsd: bulkEpinBalRes.balanceUsd,
+            currency: bulkEpinBalRes.currency,
+            webhookConfigured: Boolean(bulkEpinBalRes.webhookConfigured),
+            webhookEnabled: Boolean(bulkEpinBalRes.webhookEnabled),
+          }
+        : {
+            configured: true,
+            ok: false,
+            balanceUsd: null,
+            currency: "USD",
+            webhookConfigured: false,
+            webhookEnabled: false,
+            error:
+              (bulkEpinBalRes && !bulkEpinBalRes.ok && bulkEpinBalRes.error) ||
+              "Connection failed",
+          },
+  };
 
   return {
     settings,
@@ -452,7 +537,12 @@ export async function getAdminDashboardData() {
     auditLogs,
     envReadiness: {
       oxapayConfigured: isOxaPayConfigured(),
+      bulkEpinConfigured: bulkEpinAdapter.isConfigured(),
+      bulkEpinWebhookSecretConfigured: Boolean(
+        (process.env.BULKEPIN_WEBHOOK_SECRET || "").trim()
+      ),
     },
+    supplierHealth,
     emailById: Object.fromEntries(emailById.entries()),
     analytics: {
       todaysDepositsUsd,

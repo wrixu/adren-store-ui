@@ -11,9 +11,16 @@ import {
   Loader2,
   PackagePlus,
   Plus,
+  Search,
   Trash2,
+  Zap,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
+import {
+  BulkEpinCatalogPickerModal,
+  type PickedBulkEpinOffer,
+} from "@/components/admin/BulkEpinCatalogPickerModal";
+import { SupplierHealthBanner } from "@/components/admin/SupplierHealthBanner";
 import {
   adminBulkAddCodesAction,
   adminRevokeDigitalCodeAction,
@@ -26,9 +33,12 @@ import type {
   AdminDigitalCodeRow,
   AdminPackageItem,
   AdminProductItem,
+  BulkEpinHealthInfo,
 } from "@/lib/data/admin";
+import type { SupplierMetaConfig } from "@/lib/suppliers/types";
 import type {
   DeliveryType,
+  FulfillmentMode,
   ProductCustomField,
   StoreCategory,
 } from "@/types/store";
@@ -36,9 +46,13 @@ import type {
 export function AdminCatalogTab({
   categories,
   products,
+  supplierHealth,
+  webhookSecretConfigured = false,
 }: {
   categories: StoreCategory[];
   products: AdminProductItem[];
+  supplierHealth?: BulkEpinHealthInfo;
+  webhookSecretConfigured?: boolean;
 }) {
   const router = useRouter();
   const { lang, showToast } = useStore();
@@ -88,6 +102,16 @@ export function AdminCatalogTab({
   const [pkgLowThreshold, setPkgLowThreshold] = useState("5");
   const [pkgPopular, setPkgPopular] = useState(false);
   const [pkgActive, setPkgActive] = useState(true);
+  const [pkgFulfillmentMode, setPkgFulfillmentMode] =
+    useState<FulfillmentMode>("manual");
+  const [pkgSupplierProvider, setPkgSupplierProvider] = useState("bulkepin");
+  const [pkgSupplierProductId, setPkgSupplierProductId] = useState("");
+  const [pkgMaxCostUsd, setPkgMaxCostUsd] = useState("");
+  const [pkgAutoFallback, setPkgAutoFallback] = useState(true);
+  const [pkgSupplierMetaJson, setPkgSupplierMetaJson] = useState(
+    '{\n  "kind": "topups"\n}'
+  );
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [savingPkg, setSavingPkg] = useState(false);
 
   const loadProductIntoForm = (p: AdminProductItem) => {
@@ -138,6 +162,47 @@ export function AdminCatalogTab({
     setPkgLowThreshold(String(pkg.low_stock_threshold));
     setPkgPopular(pkg.is_popular);
     setPkgActive(pkg.is_active);
+    setPkgFulfillmentMode(pkg.fulfillment_mode || "manual");
+    setPkgSupplierProvider(pkg.supplier_provider || "bulkepin");
+    setPkgSupplierProductId(pkg.supplier_product_id || "");
+    setPkgMaxCostUsd(
+      pkg.max_supplier_cost_usd !== null && pkg.max_supplier_cost_usd !== undefined
+        ? String(pkg.max_supplier_cost_usd)
+        : ""
+    );
+    setPkgAutoFallback(pkg.auto_fallback_to_manual !== false);
+    setPkgSupplierMetaJson(
+      JSON.stringify(pkg.supplier_meta || { kind: "topups" }, null, 2)
+    );
+  };
+
+  const handlePickedOffer = (picked: PickedBulkEpinOffer) => {
+    setPkgFulfillmentMode("supplier_api");
+    setPkgSupplierProvider("bulkepin");
+    setPkgSupplierProductId(picked.supplierProductId);
+    setPkgSupplierMetaJson(JSON.stringify(picked.supplierMeta, null, 2));
+    if (picked.costUsd > 0) {
+      setPkgCost(picked.costUsd.toFixed(4));
+      if (!pkgMaxCostUsd) {
+        setPkgMaxCostUsd((picked.costUsd * 1.05).toFixed(4));
+      }
+    }
+    if (!pkgEn.trim()) setPkgEn(picked.offerName);
+    if (!pkgAr.trim()) setPkgAr(picked.offerName);
+    if (!pkgSlug.trim()) {
+      setPkgSlug(
+        picked.offerName
+          .toLowerCase()
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/(^-|-$)/g, "")
+          .slice(0, 48)
+      );
+    }
+    showToast(
+      isAr
+        ? `تم ربط عرض Bulk Epin: ${picked.offerName}`
+        : `Mapped Bulk Epin offer: ${picked.offerName}`
+    );
   };
 
   const handleSaveCategory = async (e: React.FormEvent) => {
@@ -240,6 +305,21 @@ export function AdminCatalogTab({
 
   const handleSavePackage = async (e: React.FormEvent) => {
     e.preventDefault();
+    let parsedSupplierMeta: SupplierMetaConfig = {};
+    if (pkgFulfillmentMode === "supplier_api") {
+      try {
+        parsedSupplierMeta = JSON.parse(pkgSupplierMetaJson || "{}") as SupplierMetaConfig;
+      } catch {
+        showToast(
+          isAr
+            ? "صيغة JSON في إعدادات المورد غير صحيحة"
+            : "Invalid supplier_meta JSON",
+          "error"
+        );
+        return;
+      }
+    }
+
     setSavingPkg(true);
     try {
       const res = await adminUpsertPackageAction(
@@ -258,6 +338,18 @@ export function AdminCatalogTab({
           isPopular: pkgPopular,
           isActive: pkgActive,
           sortOrder: 1,
+          fulfillmentMode: pkgFulfillmentMode,
+          supplierProvider:
+            pkgFulfillmentMode === "supplier_api" ? pkgSupplierProvider : null,
+          supplierProductId:
+            pkgFulfillmentMode === "supplier_api" ? pkgSupplierProductId : null,
+          supplierMeta:
+            pkgFulfillmentMode === "supplier_api" ? parsedSupplierMeta : undefined,
+          maxSupplierCostUsd:
+            pkgFulfillmentMode === "supplier_api" && pkgMaxCostUsd
+              ? Number(pkgMaxCostUsd)
+              : null,
+          autoFallbackToManual: pkgAutoFallback,
         },
         lang
       );
@@ -269,6 +361,8 @@ export function AdminCatalogTab({
       setPkgSlug("");
       setPkgAr("");
       setPkgEn("");
+      setPkgSupplierProductId("");
+      setPkgMaxCostUsd("");
       router.refresh();
       showToast(isAr ? "تم حفظ الباقة والأسعار" : "Package saved");
     } finally {
@@ -278,6 +372,14 @@ export function AdminCatalogTab({
 
   return (
     <div className="space-y-6">
+      {supplierHealth && (
+        <SupplierHealthBanner
+          initialHealth={supplierHealth}
+          webhookSecretConfigured={webhookSecretConfigured}
+          lang={lang}
+        />
+      )}
+
       {/* Categories Quick Row + Creator */}
       <div className="rounded-2xl border border-white/[0.09] bg-[#0B0B0F] p-5 space-y-4">
         <div className="flex items-center gap-2">
@@ -455,7 +557,7 @@ export function AdminCatalogTab({
             >
               <option value="id_topup">id_topup (Manual/Direct)</option>
               <option value="digital_code">digital_code (Auto Vault)</option>
-              <option value="external_api">external_api (Phase 2)</option>
+              <option value="external_api">external_api (Supplier API)</option>
             </select>
           </div>
 
@@ -685,6 +787,133 @@ export function AdminCatalogTab({
               </div>
             </div>
 
+            {/* Fulfillment Mode & Supplier Routing */}
+            <div className="rounded-xl border border-white/10 bg-[#050507] p-3.5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="text-[11px] font-bold text-white flex items-center gap-1.5">
+                  <Zap className="w-3.5 h-3.5 text-emerald-400" />
+                  <span>
+                    {isAr ? "آلية التنفيذ والتسليم" : "Fulfillment Routing"}
+                  </span>
+                </label>
+                <select
+                  value={pkgFulfillmentMode}
+                  onChange={(e) =>
+                    setPkgFulfillmentMode(e.target.value as FulfillmentMode)
+                  }
+                  className="rounded-lg border border-white/12 bg-[#0B0B0F] px-2.5 py-1.5 text-xs text-white"
+                >
+                  <option value="vault">
+                    {isAr ? "خزنة الأكواد الفورية (Vault)" : "Code Vault (vault)"}
+                  </option>
+                  <option value="supplier_api">
+                    {isAr
+                      ? "مورد API تلقائي (Bulk Epin)"
+                      : "Supplier API (Bulk Epin)"}
+                  </option>
+                  <option value="manual">
+                    {isAr ? "تنفيذ يدوي (Manual)" : "Manual Ops (manual)"}
+                  </option>
+                </select>
+              </div>
+
+              {pkgFulfillmentMode === "supplier_api" && (
+                <div className="space-y-2.5 pt-2 border-t border-white/[0.07]">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] text-emerald-300">
+                      {isAr
+                        ? "توجيه تلقائي 24/7 مع فحص السعر وحماية الأرباح قبل الشراء"
+                        : "24/7 automated routing with live quote Margin Guard"}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setPickerOpen(true)}
+                      className="rounded-lg border border-emerald-500/40 bg-emerald-500/15 hover:bg-emerald-500/25 px-3 py-1.5 text-[11px] font-bold text-emerald-200 inline-flex items-center gap-1.5 transition-colors"
+                    >
+                      <Search className="w-3 h-3" />
+                      <span>
+                        {isAr
+                          ? "تصفح كتالوج Bulk Epin الحي"
+                          : "Browse Bulk Epin Catalog"}
+                      </span>
+                    </button>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <div>
+                      <label className="text-[10px] text-zinc-400 block mb-1">
+                        {isAr ? "مزود الخدمة" : "Provider"}
+                      </label>
+                      <select
+                        value={pkgSupplierProvider}
+                        onChange={(e) => setPkgSupplierProvider(e.target.value)}
+                        className="w-full rounded-xl border border-white/10 bg-[#0B0B0F] px-2.5 py-2 text-xs text-white"
+                      >
+                        <option value="bulkepin">Bulk Epin (bulkepin)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="text-[10px] text-zinc-400 block mb-1">
+                        {isAr ? "معرف العرض عند المورد" : "Supplier Offer ID"}
+                      </label>
+                      <input
+                        type="text"
+                        dir="ltr"
+                        value={pkgSupplierProductId}
+                        onChange={(e) => setPkgSupplierProductId(e.target.value)}
+                        placeholder="offer_id / card_id / key_id"
+                        className="w-full rounded-xl border border-white/10 bg-[#0B0B0F] px-2.5 py-2 text-xs font-mono text-white"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[10px] text-zinc-400 block mb-1">
+                        {isAr
+                          ? "سقف تكلفة المورد ($)"
+                          : "Max Cost Guard ($)"}
+                      </label>
+                      <input
+                        type="number"
+                        step="0.0001"
+                        dir="ltr"
+                        value={pkgMaxCostUsd}
+                        onChange={(e) => setPkgMaxCostUsd(e.target.value)}
+                        placeholder={isAr ? "تلقائي 98%" : "Auto 98%"}
+                        className="w-full rounded-xl border border-white/10 bg-[#0B0B0F] px-2.5 py-2 text-xs font-mono text-white"
+                      />
+                    </div>
+                  </div>
+
+                  <label className="inline-flex items-center gap-2 text-[11px] text-zinc-300 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={pkgAutoFallback}
+                      onChange={(e) => setPkgAutoFallback(e.target.checked)}
+                    />
+                    <span>
+                      {isAr
+                        ? "تحويل للتنفيذ اليدوي عند فشل المورد أو حماية الأرباح (بدلاً من الاسترداد الفوري)"
+                        : "Fallback to manual queue on supplier fail / margin guard (instead of auto-refund)"}
+                    </span>
+                  </label>
+
+                  <div className="space-y-1">
+                    <label className="text-[10px] text-zinc-400 block">
+                      {isAr
+                        ? "بيانات المورد (supplier_meta JSON — تُعبأ تلقائياً من الكتالوج)"
+                        : "Supplier Metadata (JSON — auto-filled from catalog picker)"}
+                    </label>
+                    <textarea
+                      rows={3}
+                      dir="ltr"
+                      value={pkgSupplierMetaJson}
+                      onChange={(e) => setPkgSupplierMetaJson(e.target.value)}
+                      className="w-full rounded-xl border border-white/10 bg-[#0B0B0F] p-2 text-[11px] font-mono text-zinc-200"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 items-end">
               <div>
                 <label className="text-[10px] text-zinc-400 block mb-1">
@@ -754,34 +983,48 @@ export function AdminCatalogTab({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5">
                   {prod.packages.map((pkg) => {
-                    const realStock =
-                      prod.delivery_type === "digital_code"
-                        ? pkg.available_codes_count
-                        : pkg.manual_stock;
+                    const isApiMode = pkg.fulfillment_mode === "supplier_api";
+                    const isVaultMode =
+                      pkg.fulfillment_mode === "vault" ||
+                      (!isApiMode && prod.delivery_type === "digital_code");
+                    const realStock = isVaultMode
+                      ? pkg.available_codes_count
+                      : pkg.manual_stock;
                     return (
                       <button
                         key={pkg.id}
                         type="button"
                         onClick={() => loadPackageIntoForm(pkg)}
-                        className="rounded-lg border border-white/[0.07] bg-[#0B0B0F] hover:border-white/25 px-3 py-2 flex items-center justify-between text-start text-[11px]"
+                        className="rounded-lg border border-white/[0.07] bg-[#0B0B0F] hover:border-white/25 px-3 py-2 flex items-center justify-between gap-2 text-start text-[11px]"
                       >
-                        <span className="font-medium text-zinc-200 truncate">
-                          {isAr ? pkg.label_ar : pkg.label_en}
-                        </span>
+                        <div className="min-w-0 flex items-center gap-1.5">
+                          <span className="font-medium text-zinc-200 truncate">
+                            {isAr ? pkg.label_ar : pkg.label_en}
+                          </span>
+                          {isApiMode && (
+                            <span className="rounded px-1.5 py-0.5 text-[9px] font-mono font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/25 shrink-0">
+                              API
+                            </span>
+                          )}
+                        </div>
                         <span
                           dir="ltr"
                           className="font-mono text-zinc-400 shrink-0 tabular-nums"
                         >
                           ${pkg.price_usd.toFixed(2)} (C:${pkg.cost_usd.toFixed(2)}) ·{" "}
-                          <strong
-                            className={
-                              realStock <= pkg.low_stock_threshold
-                                ? "text-rose-400"
-                                : "text-emerald-400"
-                            }
-                          >
-                            {realStock}
-                          </strong>
+                          {isApiMode ? (
+                            <strong className="text-emerald-400">24/7</strong>
+                          ) : (
+                            <strong
+                              className={
+                                realStock <= pkg.low_stock_threshold
+                                  ? "text-rose-400"
+                                  : "text-emerald-400"
+                              }
+                            >
+                              {realStock}
+                            </strong>
+                          )}
                         </span>
                       </button>
                     );
@@ -792,6 +1035,13 @@ export function AdminCatalogTab({
           </div>
         </div>
       </div>
+
+      <BulkEpinCatalogPickerModal
+        open={pickerOpen}
+        lang={lang}
+        onClose={() => setPickerOpen(false)}
+        onSelectOffer={handlePickedOffer}
+      />
     </div>
   );
 }
@@ -807,7 +1057,11 @@ export function AdminVaultTab({
   const { lang, showToast } = useStore();
   const isAr = lang === "ar";
 
-  const codeProducts = products.filter((p) => p.delivery_type === "digital_code");
+  const codeProducts = products.filter(
+    (p) =>
+      p.delivery_type === "digital_code" ||
+      p.packages.some((pkg) => pkg.fulfillment_mode === "vault")
+  );
   const packageOptions = codeProducts.flatMap((p) =>
     p.packages.map((pkg) => ({
       pkg,

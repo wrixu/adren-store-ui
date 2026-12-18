@@ -226,12 +226,35 @@ export function V4BagDrawer({
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="min-w-0">
-                            <span
-                              dir="ltr"
-                              className="font-mono text-[10px] text-zinc-400 inline-block"
-                            >
-                              #{order.order_number}
-                            </span>
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span
+                                dir="ltr"
+                                className="font-mono text-[10px] text-zinc-400 inline-block"
+                              >
+                                #{order.order_number}
+                              </span>
+                              <span
+                                className={`text-[9px] font-bold px-1.5 py-0.5 rounded ${
+                                  order.status === "completed"
+                                    ? "bg-emerald-500/15 text-emerald-300"
+                                    : order.status === "rejected"
+                                      ? "bg-rose-500/15 text-rose-300"
+                                      : "bg-white/10 text-zinc-300"
+                                }`}
+                              >
+                                {order.status === "completed"
+                                  ? isAr
+                                    ? "مكتمل"
+                                    : "Completed"
+                                  : order.status === "rejected"
+                                    ? isAr
+                                      ? "مسترد 100%"
+                                      : "Refunded"
+                                    : isAr
+                                      ? "قيد التنفيذ"
+                                      : "Processing"}
+                              </span>
+                            </div>
                             <h4 className="text-xs font-semibold line-clamp-2 leading-snug">
                               {isAr
                                 ? order.product_name_ar

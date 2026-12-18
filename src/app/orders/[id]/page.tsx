@@ -29,9 +29,12 @@ export default async function OrderDetailPage({
   const lang: Lang = cookieStore.get("adren_lang")?.value === "en" ? "en" : "ar";
   const isAr = lang === "ar";
 
+  const SAFE_ORDER_COLUMNS =
+    "id, order_number, user_id, product_id, package_id, quantity, product_name_ar, product_name_en, package_label_ar, package_label_en, delivery_type, unit_price_usd, total_price_usd, exchange_rate_snapshot, vip_tier_snapshot, target_inputs, status, delivery_note, rejection_reason, refunded_at, processed_at, created_at";
+
   const { data: order } = await supabase
     .from("orders")
-    .select("*")
+    .select(SAFE_ORDER_COLUMNS)
     .eq("id", id)
     .eq("user_id", ctx.user!.id)
     .maybeSingle();

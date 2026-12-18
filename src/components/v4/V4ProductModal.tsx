@@ -247,17 +247,37 @@ function V4ProductModalInner({
 
         {placedOrder ? (
           <div className="p-5 space-y-4">
-            <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/10 p-4 flex items-start gap-3">
-              <div className="p-2 rounded-xl bg-emerald-500/20 text-emerald-400 shrink-0">
+            <div
+              className={`rounded-2xl border p-4 flex items-start gap-3 ${
+                placedOrder.status === "rejected"
+                  ? "border-rose-500/30 bg-rose-500/10"
+                  : "border-emerald-500/30 bg-emerald-500/10"
+              }`}
+            >
+              <div
+                className={`p-2 rounded-xl shrink-0 ${
+                  placedOrder.status === "rejected"
+                    ? "bg-rose-500/20 text-rose-400"
+                    : "bg-emerald-500/20 text-emerald-400"
+                }`}
+              >
                 {placedOrder.status === "completed" ? (
                   <CheckCircle2 className="w-5 h-5" />
+                ) : placedOrder.status === "rejected" ? (
+                  <X className="w-5 h-5" />
                 ) : (
                   <Clock className="w-5 h-5" />
                 )}
               </div>
               <div className="space-y-1">
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h4 className="font-bold text-sm">{copy.orderPlacedTitle}</h4>
+                  <h4 className="font-bold text-sm">
+                    {placedOrder.status === "rejected"
+                      ? isAr
+                        ? "تعذر التنفيذ — تم استرداد الرصيد 100%"
+                        : "Fulfillment Failed — 100% Refunded"
+                      : copy.orderPlacedTitle}
+                  </h4>
                   <span
                     dir="ltr"
                     className="font-mono text-[11px] px-2 py-0.5 rounded bg-black/35 text-zinc-200 inline-block"
@@ -266,9 +286,13 @@ function V4ProductModalInner({
                   </span>
                 </div>
                 <p className="text-xs text-zinc-300 leading-relaxed">
-                  {placedOrder.status === "completed"
-                    ? copy.orderPlacedAutoBody
-                    : copy.orderPlacedPendingBody}
+                  {placedOrder.status === "rejected"
+                    ? isAr
+                      ? "تم إلغاء الطلب تلقائياً من مزود الخدمة وأُعيد كامل المبلغ فوراً إلى محفظتك."
+                      : "The supplier could not fulfill this order; 100% has been refunded to your wallet."
+                    : placedOrder.status === "completed"
+                      ? copy.orderPlacedAutoBody
+                      : copy.orderPlacedPendingBody}
                 </p>
               </div>
             </div>

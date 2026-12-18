@@ -3,6 +3,9 @@ import { requireCustomerPage } from "@/lib/auth/guards";
 import { OrdersClient } from "@/components/orders/OrdersClient";
 import type { ClaimedCodeRecord, OrderRecord } from "@/types/store";
 
+const SAFE_ORDER_COLUMNS =
+  "id, order_number, user_id, product_id, package_id, quantity, product_name_ar, product_name_en, package_label_ar, package_label_en, delivery_type, unit_price_usd, total_price_usd, exchange_rate_snapshot, vip_tier_snapshot, target_inputs, status, delivery_note, rejection_reason, refunded_at, processed_at, created_at";
+
 export default async function OrdersPage() {
   const ctx = await requireCustomerPage("/orders");
   const supabase = await createServerSupabaseClient();
@@ -10,7 +13,7 @@ export default async function OrdersPage() {
   const [ordersRes, codesRes, prodsRes] = await Promise.all([
     supabase
       .from("orders")
-      .select("*")
+      .select(SAFE_ORDER_COLUMNS)
       .eq("user_id", ctx.user!.id)
       .order("created_at", { ascending: false })
       .limit(50),

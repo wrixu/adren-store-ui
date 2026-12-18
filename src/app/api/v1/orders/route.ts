@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { fulfillOrderViaSupplier } from "@/lib/suppliers/router";
 import { notifyAdminLowStock, notifyAdminNewOrder } from "@/lib/telegram";
 
 export async function POST(request: Request) {
@@ -95,49 +96,88 @@ export async function POST(request: Request) {
     .eq("id", keyRow.id);
 
   const created = Array.isArray(data?.orders) ? data.orders[0] : null;
+  let balanceUsd = Number(data?.balance_usd ?? 0);
+
   if (created && !data?.replayed) {
-    const alerts: Promise<void>[] = [
-      (async () => {
-        const ref = await notifyAdminNewOrder({
-          orderNumber: created.order_number,
-          userEmail: profileObj.email,
-          productName: created.product_name_ar,
-          packageLabel: created.package_label_ar,
-          totalUsd: Number(created.total_price_usd),
-          deliveryType: created.delivery_type,
-          status: created.status,
-          targetInputs: created.target_inputs,
-          source: "RESELLER_API",
-        });
-        if (ref) {
-          await admin
-            .from("orders")
-            .update({
-              telegram_chat_id: ref.chatId,
-              telegram_thread_id: ref.threadId,
-              telegram_message_id: ref.messageId,
-            })
-            .eq("id", created.id);
+    if (created.fulfillment_mode === "supplier_api") {
+      const routeRes = await fulfillOrderViaSupplier(created.id, {
+        source: "RESELLER_API",
+      });
+      created.status = routeRes.status;
+      if (routeRes.codes && routeRes.codes.length > 0) {
+        created.codes = routeRes.codes;
+      }
+      if (routeRes.status === "rejected") {
+        const { data: latestProfile } = await admin
+          .from("profiles")
+          .select("balance_usd")
+          .eq("id", keyRow.user_id)
+          .maybeSingle();
+        if (latestProfile?.balance_usd !== undefined) {
+          balanceUsd = Number(latestProfile.balance_usd);
         }
-      })(),
-    ];
-    if (created.low_stock_alert) {
-      alerts.push(
-        notifyAdminLowStock({
-          productName: created.product_name_ar,
-          packageLabel: created.package_label_ar,
-          remainingStock: Number(created.remaining_stock ?? 0),
-        }).then(() => undefined)
-      );
+      }
+    } else {
+      const alerts: Promise<void>[] = [
+        (async () => {
+          const ref = await notifyAdminNewOrder({
+            orderNumber: created.order_number,
+            userEmail: profileObj.email,
+            productName: created.product_name_ar,
+            packageLabel: created.package_label_ar,
+            totalUsd: Number(created.total_price_usd),
+            deliveryType: created.delivery_type,
+            status: created.status,
+            targetInputs: created.target_inputs,
+            source: "RESELLER_API",
+          });
+          if (ref) {
+            await admin
+              .from("orders")
+              .update({
+                telegram_chat_id: ref.chatId,
+                telegram_thread_id: ref.threadId,
+                telegram_message_id: ref.messageId,
+              })
+              .eq("id", created.id);
+          }
+        })(),
+      ];
+      if (created.low_stock_alert) {
+        alerts.push(
+          notifyAdminLowStock({
+            productName: created.product_name_ar,
+            packageLabel: created.package_label_ar,
+            remainingStock: Number(created.remaining_stock ?? 0),
+          }).then(() => undefined)
+        );
+      }
+      await Promise.allSettled(alerts);
     }
-    await Promise.allSettled(alerts);
   }
+
+  // Strip internal routing hints from public Reseller API response
+  const sanitizedOrder = created
+    ? {
+        id: created.id,
+        order_number: created.order_number,
+        status: created.status,
+        delivery_type: created.delivery_type,
+        product_name_ar: created.product_name_ar,
+        product_name_en: created.product_name_en,
+        package_label_ar: created.package_label_ar,
+        package_label_en: created.package_label_en,
+        total_price_usd: created.total_price_usd,
+        target_inputs: created.target_inputs,
+        codes: created.codes || [],
+      }
+    : null;
 
   return NextResponse.json(
     {
       replayed: Boolean(data?.replayed),
-      balance_usd: Number(data?.balance_usd ?? 0),
-      order: created,
+      balance_usd: balanceUsd,
+      order: sanitizedOrder,
     },
     { status: data?.replayed ? 200 : 201 }
   );

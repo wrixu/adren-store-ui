@@ -17,6 +17,7 @@ import { useStore } from "@/context/StoreContext";
 import { StoreShell } from "@/components/layout/StoreShell";
 import { AdminCatalogTab, AdminVaultTab } from "@/components/admin/AdminCatalogVaultTabs";
 import { AdminFinanceTab, AdminOrdersTab } from "@/components/admin/AdminOpsFinanceTabs";
+import { SupplierHealthBanner } from "@/components/admin/SupplierHealthBanner";
 import {
   AdminSettingsTab,
   AdminUsersSupportTab,
@@ -168,6 +169,14 @@ export function AdminDashboardClient({
               ))}
             </div>
 
+            <SupplierHealthBanner
+              initialHealth={data.supplierHealth.bulkepin}
+              webhookSecretConfigured={
+                data.envReadiness.bulkEpinWebhookSecretConfigured
+              }
+              lang={lang}
+            />
+
             {data.analytics.lowStockAlerts.length > 0 && (
               <div className="rounded-2xl border border-rose-500/30 bg-rose-500/10 p-5 space-y-3">
                 <div className="flex items-center gap-2 text-sm font-bold text-rose-200">
@@ -212,6 +221,10 @@ export function AdminDashboardClient({
           <AdminCatalogTab
             categories={data.categories}
             products={data.products}
+            supplierHealth={data.supplierHealth.bulkepin}
+            webhookSecretConfigured={
+              data.envReadiness.bulkEpinWebhookSecretConfigured
+            }
           />
         )}
         {tab === "vault" && (

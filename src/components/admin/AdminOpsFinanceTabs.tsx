@@ -20,6 +20,7 @@ import {
   adminAdjustUserBalanceAction,
   adminApproveDepositAction,
   adminRejectDepositAction,
+  adminSyncSupplierOrderAction,
   adminUpdateOrderStatusAction,
   adminUpdatePaymentMethodAction,
   adminUpdateStoreSettingsAction,
@@ -36,7 +37,27 @@ export function AdminOrdersTab({ orders }: { orders: AdminOrderItem[] }) {
   const [filter, setFilter] = useState<string>("pending");
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [syncingId, setSyncingId] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+
+  const handleSyncSupplier = async (orderId: string) => {
+    setSyncingId(orderId);
+    try {
+      const res = await adminSyncSupplierOrderAction(orderId, lang);
+      if (!res.ok) {
+        showToast(res.error, "error");
+        return;
+      }
+      router.refresh();
+      showToast(
+        isAr
+          ? `تمت مزامنة حالة المورد (${res.supplierStatus || res.status})`
+          : `Supplier status synced (${res.supplierStatus || res.status})`
+      );
+    } finally {
+      setSyncingId(null);
+    }
+  };
 
   const visible = orders.filter((o) =>
     filter === "all" ? true : o.status === filter
@@ -131,6 +152,16 @@ export function AdminOrdersTab({ orders }: { orders: AdminOrderItem[] }) {
                       <span className="rounded-full border border-white/12 px-2 py-0.5 text-[10px] text-zinc-300">
                         {order.status}
                       </span>
+                      {order.supplier_provider && (
+                        <span
+                          dir="ltr"
+                          className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-mono text-emerald-300"
+                        >
+                          {order.supplier_provider}
+                          {order.supplier_order_id ? ` #${order.supplier_order_id.slice(0, 8)}` : ""}
+                          {order.supplier_status ? ` · ${order.supplier_status}` : ""}
+                        </span>
+                      )}
                     </div>
                     <p className="text-sm font-semibold text-white">
                       {isAr ? order.product_name_ar : order.product_name_en} —{" "}
@@ -148,6 +179,12 @@ export function AdminOrdersTab({ orders }: { orders: AdminOrderItem[] }) {
                       {isAr ? "الربح:" : "Net:"} $
                       {(order.total_price_usd - order.total_cost_usd).toFixed(2)}
                     </span>
+                    {order.supplier_cost_usd !== null && (
+                      <span className="block text-[10px] font-mono text-zinc-400">
+                        {isAr ? "تكلفة المورد:" : "Supplier:"} $
+                        {order.supplier_cost_usd.toFixed(4)}
+                      </span>
+                    )}
                   </div>
                 </div>
 
@@ -191,7 +228,24 @@ export function AdminOrdersTab({ orders }: { orders: AdminOrderItem[] }) {
                       }
                       className="flex-1 rounded-xl border border-white/10 bg-[#050507] px-3 py-2 text-xs text-white"
                     />
-                    <div className="flex gap-1.5 shrink-0">
+                    <div className="flex flex-wrap gap-1.5 shrink-0">
+                      {order.supplier_order_id && isActionable && (
+                        <button
+                          type="button"
+                          disabled={syncingId === order.id || busyId === order.id}
+                          onClick={() => void handleSyncSupplier(order.id)}
+                          className="rounded-xl border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-200 px-3 py-2 text-xs font-semibold inline-flex items-center gap-1.5"
+                        >
+                          <RefreshCw
+                            className={`w-3.5 h-3.5 ${
+                              syncingId === order.id ? "animate-spin" : ""
+                            }`}
+                          />
+                          <span>
+                            {isAr ? "تحديث حالة المورد" : "Sync Status"}
+                          </span>
+                        </button>
+                      )}
                       {order.status === "pending" && (
                         <button
                           type="button"

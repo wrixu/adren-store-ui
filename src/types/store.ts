@@ -2,6 +2,8 @@ export type Lang = "ar" | "en";
 export type Currency = "USD" | "SYP";
 export type VipTier = "standard" | "silver" | "emerald_noir";
 export type DeliveryType = "id_topup" | "digital_code" | "external_api";
+export type FulfillmentMode = "vault" | "supplier_api" | "manual";
+export type SupplierProvider = "bulkepin";
 export type OrderStatus = "pending" | "processing" | "completed" | "rejected";
 export type DepositStatus = "pending" | "approved" | "rejected";
 
@@ -39,6 +41,7 @@ export interface StorePackage {
   is_popular: boolean;
   is_active: boolean;
   sort_order: number;
+  fulfillment_mode?: FulfillmentMode;
 }
 
 export interface StoreProduct {
@@ -178,6 +181,7 @@ export interface OrderRecord {
   refunded_at: string | null;
   processed_at: string | null;
   created_at: string;
+  fulfillment_mode?: FulfillmentMode;
   codes?: ClaimedCodeRecord[];
   product_slug?: string;
   product_image?: string;

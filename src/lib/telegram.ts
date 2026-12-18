@@ -352,18 +352,29 @@ function buildOrderCardHtml(params: {
   totalUsd: number;
   targetInputs?: Record<string, string>;
   source?: "WEB" | "RESELLER_API";
+  fulfillmentMode?: string;
+  supplierName?: string;
+  headerOverride?: string;
   adminEmail?: string;
   deliveryNote?: string;
   rejectionReason?: string;
   timestamp?: string | null;
 }) {
   let header = `🟠 <b>طلب شحن جديد — بانتظار التنفيذ</b>`;
-  if (params.status === "completed" && params.deliveryType === "digital_code") {
+  if (params.headerOverride) {
+    header = params.headerOverride;
+  } else if (params.status === "completed" && params.supplierName) {
+    header = `⚡ <b>تم التسليم تلقائياً عبر ${escapeHtml(params.supplierName)}</b>`;
+  } else if (params.status === "completed" && params.deliveryType === "digital_code") {
     header = `⚡ <b>طلب بطاقة — تم التسليم آلياً</b>`;
+  } else if (params.status === "processing" && params.supplierName) {
+    header = `🔵 <b>قيد التنفيذ الآلي (${escapeHtml(params.supplierName)})</b>`;
   } else if (params.status === "processing") {
     header = `🔵 <b>قيد التنفيذ</b>`;
   } else if (params.status === "completed") {
     header = `✅ <b>تم التنفيذ بنجاح</b>`;
+  } else if (params.status === "rejected" && params.supplierName) {
+    header = `❌ <b>فشل التنفيذ الآلي — تم الاسترداد 100%</b>`;
   } else if (params.status === "rejected") {
     header = `❌ <b>مرفوض (تم الاسترداد 100%)</b>`;
   }
@@ -378,6 +389,10 @@ function buildOrderCardHtml(params: {
     `<b>المنتج:</b> ${escapeHtml(params.productName)} — ${escapeHtml(params.packageLabel)}`,
     `<b>القيمة:</b> <code>$${params.totalUsd.toFixed(2)}</code>`,
   ];
+
+  if (params.supplierName) {
+    lines.push(`<b>المزود:</b> ${escapeHtml(params.supplierName)}`);
+  }
 
   const targetLines = Object.entries(params.targetInputs || {})
     .filter(([, v]) => Boolean(String(v ?? "").trim()))
@@ -418,6 +433,11 @@ export async function notifyAdminNewOrder(params: {
   status: "pending" | "processing" | "completed" | "rejected";
   targetInputs?: Record<string, string>;
   source?: "WEB" | "RESELLER_API";
+  fulfillmentMode?: string;
+  supplierName?: string;
+  headerOverride?: string;
+  deliveryNote?: string;
+  rejectionReason?: string;
 }): Promise<TelegramMessageRef | null> {
   return sendTelegramOpsMessage({
     topic: "orders",
@@ -427,7 +447,7 @@ export async function notifyAdminNewOrder(params: {
 }
 
 export async function updateOrderOpsMessage(params: {
-  status: "processing" | "completed" | "rejected";
+  status: "pending" | "processing" | "completed" | "rejected";
   deliveryType: string;
   orderNumber: string;
   userEmail: string;
@@ -435,7 +455,11 @@ export async function updateOrderOpsMessage(params: {
   packageLabel: string;
   totalUsd: number;
   targetInputs?: Record<string, string>;
-  adminEmail: string;
+  source?: "WEB" | "RESELLER_API";
+  fulfillmentMode?: string;
+  supplierName?: string;
+  headerOverride?: string;
+  adminEmail?: string;
   deliveryNote?: string;
   rejectionReason?: string;
   existingRef?: {
@@ -621,6 +645,74 @@ export async function notifyAdminLowStock(params: {
     topic: "alerts",
     adminTab: "vault",
     html,
+  });
+}
+
+export async function notifyAdminMarginGuardAlert(params: {
+  orderNumber: string;
+  supplierName: string;
+  productName: string;
+  packageLabel: string;
+  sellingUsd: number;
+  liveSupplierUsd: number;
+  maxAllowedUsd: number;
+  actionTaken: "fallback_manual" | "auto_refunded";
+}): Promise<TelegramMessageRef | null> {
+  const html = [
+    `🚨 <b>تنبيه حماية الأرباح — تم إيقاف شراء تلقائي</b>`,
+    ``,
+    `<b>المورد:</b> ${escapeHtml(params.supplierName)}`,
+    `<b>رقم الطلب:</b> <code>#${escapeHtml(params.orderNumber)}</code>`,
+    `<b>المنتج:</b> ${escapeHtml(params.productName)} — ${escapeHtml(params.packageLabel)}`,
+    `<b>سعر البيع في المتجر:</b> <code>$${params.sellingUsd.toFixed(4)}</code>`,
+    `<b>سعر المورد الحي:</b> <code>$${params.liveSupplierUsd.toFixed(4)}</code>`,
+    `<b>سقف التكلفة المسموح:</b> <code>$${params.maxAllowedUsd.toFixed(4)}</code>`,
+    `<b>الإجراء التلقائي:</b> ${
+      params.actionTaken === "fallback_manual"
+        ? "تحويل الطلب للمراجعة والتنفيذ اليدوي"
+        : "إلغاء الطلب واسترداد المبلغ 100% لمحفظة العميل"
+    }`,
+    `<b>الوقت:</b> <code>${escapeHtml(formatOpsTimestamp())}</code>`,
+  ].join("\n");
+
+  return sendTelegramOpsMessage({
+    topic: "alerts",
+    adminTab: "orders",
+    html,
+  });
+}
+
+export async function notifyAdminSupplierAlert(params: {
+  title: string;
+  supplierName: string;
+  orderNumber?: string;
+  productSummary?: string;
+  reason: string;
+  actionTaken?: string;
+  severity?: "critical" | "warning";
+}): Promise<TelegramMessageRef | null> {
+  const icon = params.severity === "critical" ? "🚨" : "⚠️";
+  const lines = [
+    `${icon} <b>${escapeHtml(params.title)}</b>`,
+    ``,
+    `<b>المورد:</b> ${escapeHtml(params.supplierName)}`,
+  ];
+  if (params.orderNumber) {
+    lines.push(`<b>رقم الطلب:</b> <code>#${escapeHtml(params.orderNumber)}</code>`);
+  }
+  if (params.productSummary) {
+    lines.push(`<b>المنتج:</b> ${escapeHtml(params.productSummary)}`);
+  }
+  lines.push(`<b>التفاصيل:</b> ${escapeHtml(params.reason)}`);
+  if (params.actionTaken) {
+    lines.push(`<b>الإجراء:</b> ${escapeHtml(params.actionTaken)}`);
+  }
+  lines.push(`<b>الوقت:</b> <code>${escapeHtml(formatOpsTimestamp())}</code>`);
+
+  return sendTelegramOpsMessage({
+    topic: "alerts",
+    adminTab: "orders",
+    html: lines.join("\n"),
   });
 }
 

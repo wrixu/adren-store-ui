@@ -7,6 +7,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { getAuthenticatedContext, isOfficialAdminContext } from "@/lib/auth/guards";
 import { verifyUsdtDepositTx, type AutoUsdtNetwork } from "@/lib/crypto/verify-txid";
 import { mapRpcErrorMessage } from "@/lib/pricing";
+import { fulfillOrderViaSupplier } from "@/lib/suppliers/router";
 import {
   notifyAdminAutoDeposit,
   notifyAdminCustomerTicketReply,
@@ -38,6 +39,7 @@ export interface PlacedOrderResultItem {
   codes: string[];
   remaining_stock: number;
   low_stock_alert: boolean;
+  fulfillment_mode?: string;
 }
 
 async function persistTelegramRef(
@@ -111,38 +113,70 @@ export async function checkoutItemsAction(
     ? data.orders
     : [];
   const replayed = Boolean(data?.replayed);
-  const balanceUsd = Number(data?.balance_usd ?? ctx.profile.balance_usd);
+  let balanceUsd = Number(data?.balance_usd ?? ctx.profile.balance_usd);
 
   if (!replayed && orders.length > 0) {
     const tasks: Promise<void>[] = [];
+    let shouldRefreshBalance = false;
+
     for (const order of orders) {
-      tasks.push(
-        (async () => {
-          const ref = await notifyAdminNewOrder({
-            orderNumber: order.order_number,
-            userEmail: ctx.profile!.email,
-            productName: order.product_name_ar,
-            packageLabel: order.package_label_ar,
-            totalUsd: Number(order.total_price_usd),
-            deliveryType: order.delivery_type,
-            status: (order.status as OrderStatus) || "pending",
-            targetInputs: order.target_inputs,
-            source: "WEB",
-          });
-          await persistTelegramRef("orders", order.id, ref);
-        })()
-      );
-      if (order.low_stock_alert) {
+      if (order.fulfillment_mode === "supplier_api") {
         tasks.push(
-          notifyAdminLowStock({
-            productName: order.product_name_ar,
-            packageLabel: order.package_label_ar,
-            remainingStock: Number(order.remaining_stock ?? 0),
-          }).then(() => undefined)
+          (async () => {
+            const routeRes = await fulfillOrderViaSupplier(order.id, {
+              source: "WEB",
+            });
+            order.status = routeRes.status;
+            if (routeRes.codes && routeRes.codes.length > 0) {
+              order.codes = routeRes.codes;
+            }
+            if (routeRes.status === "rejected") {
+              shouldRefreshBalance = true;
+            }
+          })()
         );
+      } else {
+        tasks.push(
+          (async () => {
+            const ref = await notifyAdminNewOrder({
+              orderNumber: order.order_number,
+              userEmail: ctx.profile!.email,
+              productName: order.product_name_ar,
+              packageLabel: order.package_label_ar,
+              totalUsd: Number(order.total_price_usd),
+              deliveryType: order.delivery_type,
+              status: (order.status as OrderStatus) || "pending",
+              targetInputs: order.target_inputs,
+              source: "WEB",
+            });
+            await persistTelegramRef("orders", order.id, ref);
+          })()
+        );
+        if (order.low_stock_alert) {
+          tasks.push(
+            notifyAdminLowStock({
+              productName: order.product_name_ar,
+              packageLabel: order.package_label_ar,
+              remainingStock: Number(order.remaining_stock ?? 0),
+            }).then(() => undefined)
+          );
+        }
       }
     }
+
     await Promise.allSettled(tasks);
+
+    if (shouldRefreshBalance) {
+      const admin = createAdminClient();
+      const { data: latestProfile } = await admin
+        .from("profiles")
+        .select("balance_usd")
+        .eq("id", ctx.user.id)
+        .maybeSingle();
+      if (latestProfile?.balance_usd !== undefined) {
+        balanceUsd = Number(latestProfile.balance_usd);
+      }
+    }
   }
 
   revalidatePath("/");

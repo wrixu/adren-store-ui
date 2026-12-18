@@ -69,7 +69,9 @@ export async function getPublicCatalog(): Promise<{
         .order("sort_order", { ascending: true }),
       supabase
         .from("product_packages")
-        .select("*")
+        .select(
+          "id, product_id, slug, label_ar, label_en, price_usd, silver_price_usd, noir_price_usd, manual_stock, low_stock_threshold, is_popular, is_active, sort_order, fulfillment_mode"
+        )
         .eq("is_active", true)
         .order("sort_order", { ascending: true }),
       supabase.rpc("get_package_stock_counts"),
@@ -112,6 +114,7 @@ export async function getPublicCatalog(): Promise<{
       is_popular: Boolean(row.is_popular),
       is_active: Boolean(row.is_active),
       sort_order: Number(row.sort_order ?? 0),
+      fulfillment_mode: row.fulfillment_mode || "manual",
     };
     const arr = packagesByProductId.get(row.product_id) ?? [];
     arr.push(pkg);

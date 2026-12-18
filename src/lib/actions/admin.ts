@@ -6,6 +6,15 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isOxaPayConfigured } from "@/lib/crypto/oxapay";
 import { mapRpcErrorMessage } from "@/lib/pricing";
+import { bulkEpinAdapter } from "@/lib/suppliers/bulkepin";
+import { syncSupplierOrderStatus } from "@/lib/suppliers/router";
+import type {
+  BulkEpinCatalogKind,
+  BulkEpinOrderKind,
+  SupplierCatalogEntry,
+  SupplierMetaConfig,
+  SupplierOfferOption,
+} from "@/lib/suppliers/types";
 import {
   updateDepositOpsMessage,
   updateOrderOpsMessage,
@@ -15,7 +24,9 @@ import {
 import type {
   DeliveryType,
   FaqItem,
+  FulfillmentMode,
   Lang,
+  OrderStatus,
   ProductCustomField,
   VipTier,
 } from "@/types/store";
@@ -837,17 +848,73 @@ export async function adminUpsertPackageAction(
     isPopular: boolean;
     isActive: boolean;
     sortOrder: number;
+    fulfillmentMode?: FulfillmentMode;
+    supplierProvider?: string | null;
+    supplierProductId?: string | null;
+    supplierMeta?: SupplierMetaConfig;
+    maxSupplierCostUsd?: number | null;
+    autoFallbackToManual?: boolean;
   },
   lang: Lang
 ): Promise<{ ok: true } | { ok: false; error: string }> {
+  let actor: AuditActor;
   try {
-    await assertAdminAction();
+    const ctx = await assertAdminAction();
+    actor = {
+      id: ctx.user!.id,
+      email: ctx.profile?.email || ctx.user?.email || "admin",
+    };
   } catch (err) {
     return {
       ok: false,
       error: mapRpcErrorMessage((err as Error).message, lang),
     };
   }
+
+  const fulfillmentMode: FulfillmentMode =
+    input.fulfillmentMode === "vault" ||
+    input.fulfillmentMode === "supplier_api" ||
+    input.fulfillmentMode === "manual"
+      ? input.fulfillmentMode
+      : "manual";
+
+  const cleanSupplierProvider =
+    fulfillmentMode === "supplier_api"
+      ? (input.supplierProvider || "bulkepin").trim().toLowerCase()
+      : null;
+
+  const cleanSupplierProductId =
+    fulfillmentMode === "supplier_api"
+      ? (input.supplierProductId || "").trim() || null
+      : null;
+
+  const metaKind = input.supplierMeta?.kind || "topups";
+  const isKindSelfKeyed =
+    metaKind === "telegram-stars" ||
+    metaKind === "telegram-premium" ||
+    metaKind === "steam-topup";
+
+  if (
+    fulfillmentMode === "supplier_api" &&
+    !cleanSupplierProductId &&
+    !isKindSelfKeyed
+  ) {
+    return {
+      ok: false,
+      error:
+        lang === "ar"
+          ? "يرجى اختيار منتج وعرض من كتالوج Bulk Epin أو إدخال معرف عرض المورد."
+          : "Please select or enter a supplier offer ID for supplier API mode.",
+    };
+  }
+
+  const maxCost =
+    fulfillmentMode === "supplier_api" &&
+    input.maxSupplierCostUsd !== null &&
+    input.maxSupplierCostUsd !== undefined &&
+    Number(input.maxSupplierCostUsd) > 0
+      ? Number(Number(input.maxSupplierCostUsd).toFixed(4))
+      : null;
 
   const supabase = await createServerSupabaseClient();
   const payload = {
@@ -872,6 +939,13 @@ export async function adminUpsertPackageAction(
     is_popular: Boolean(input.isPopular),
     is_active: Boolean(input.isActive),
     sort_order: Number(input.sortOrder || 0),
+    fulfillment_mode: fulfillmentMode,
+    supplier_provider: cleanSupplierProvider,
+    supplier_product_id: cleanSupplierProductId || (isKindSelfKeyed ? metaKind : null),
+    supplier_meta:
+      fulfillmentMode === "supplier_api" ? input.supplierMeta || {} : {},
+    max_supplier_cost_usd: maxCost,
+    auto_fallback_to_manual: input.autoFallbackToManual !== false,
   };
 
   const { data, error } = input.id
@@ -896,6 +970,14 @@ export async function adminUpsertPackageAction(
   if (costErr) {
     return { ok: false, error: mapRpcErrorMessage(costErr.message, lang) };
   }
+
+  await writeAdminAuditLog(actor, "upsert_package", "product_package", data.id, {
+    slug: payload.slug,
+    fulfillment_mode: payload.fulfillment_mode,
+    supplier_provider: payload.supplier_provider,
+    supplier_product_id: payload.supplier_product_id,
+    max_supplier_cost_usd: payload.max_supplier_cost_usd,
+  });
 
   revalidatePath("/");
   revalidatePath("/admin");
@@ -1075,4 +1157,134 @@ export async function adminReplyTicketAction(
   revalidatePath("/admin");
   revalidatePath("/support");
   return { ok: true };
+}
+
+export async function adminSyncSupplierOrderAction(
+  orderId: string,
+  lang: Lang
+): Promise<
+  | { ok: true; status: OrderStatus; supplierStatus?: string }
+  | { ok: false; error: string }
+> {
+  let actor: AuditActor;
+  try {
+    const ctx = await assertAdminAction();
+    actor = {
+      id: ctx.user!.id,
+      email: ctx.profile?.email || ctx.user?.email || "admin",
+    };
+  } catch (err) {
+    return {
+      ok: false,
+      error: mapRpcErrorMessage((err as Error).message, lang),
+    };
+  }
+
+  const res = await syncSupplierOrderStatus(orderId);
+  if (!res.ok) {
+    return {
+      ok: false,
+      error:
+        res.error ||
+        (lang === "ar"
+          ? "تعذر مزامنة حالة الطلب مع المورد."
+          : "Failed syncing supplier order status."),
+    };
+  }
+
+  await writeAdminAuditLog(actor, "sync_supplier_order", "order", orderId, {
+    resulting_status: res.status,
+    supplier_status: res.supplierStatus ?? null,
+  });
+
+  revalidatePath("/admin");
+  revalidatePath("/orders");
+  revalidatePath(`/orders/${orderId}`);
+  revalidatePath("/wallet");
+  return { ok: true, status: res.status, supplierStatus: res.supplierStatus };
+}
+
+export async function adminSearchBulkEpinCatalogAction(
+  kind: BulkEpinCatalogKind,
+  search: string,
+  lang: Lang
+): Promise<
+  | { ok: true; items: SupplierCatalogEntry[]; hasMore: boolean }
+  | { ok: false; error: string }
+> {
+  try {
+    await assertAdminAction();
+  } catch (err) {
+    return {
+      ok: false,
+      error: mapRpcErrorMessage((err as Error).message, lang),
+    };
+  }
+
+  const res = await bulkEpinAdapter.listCatalog({
+    kind,
+    search,
+    limit: 60,
+    offset: 0,
+  });
+  if (!res.ok) {
+    return { ok: false, error: res.error };
+  }
+  return { ok: true, items: res.items, hasMore: res.hasMore };
+}
+
+export async function adminFetchBulkEpinOffersAction(
+  kind: BulkEpinOrderKind,
+  id: string,
+  lang: Lang
+): Promise<
+  | { ok: true; offers: SupplierOfferOption[]; note?: string; rates?: unknown }
+  | { ok: false; error: string }
+> {
+  try {
+    await assertAdminAction();
+  } catch (err) {
+    return {
+      ok: false,
+      error: mapRpcErrorMessage((err as Error).message, lang),
+    };
+  }
+
+  const res = await bulkEpinAdapter.listOffers({ kind, id });
+  if (!res.ok) {
+    return { ok: false, error: res.error };
+  }
+  return { ok: true, offers: res.offers, note: res.note, rates: res.rates };
+}
+
+export async function adminGetBulkEpinHealthAction(lang: Lang): Promise<
+  | {
+      ok: true;
+      balanceUsd: number;
+      currency: string;
+      webhookConfigured: boolean;
+      webhookEnabled: boolean;
+    }
+  | { ok: false; error: string }
+> {
+  try {
+    await assertAdminAction();
+  } catch (err) {
+    return {
+      ok: false,
+      error: mapRpcErrorMessage((err as Error).message, lang),
+    };
+  }
+
+  const bal = await bulkEpinAdapter.getBalance();
+  if (!bal.ok) {
+    return { ok: false, error: bal.error };
+  }
+  return {
+    ok: true,
+    balanceUsd: bal.balanceUsd,
+    currency: bal.currency,
+    webhookConfigured: Boolean(bal.webhookConfigured),
+    webhookEnabled: Boolean(bal.webhookEnabled),
+  };
 }
