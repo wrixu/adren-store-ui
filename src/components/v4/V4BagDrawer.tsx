@@ -17,7 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { useStore } from "@/context/StoreContext";
-import { getEffectiveUnitPrice } from "@/lib/pricing";
+import { getEffectiveUnitPrice, getMaxOrderQuantity } from "@/lib/pricing";
 import {
   checkoutItemsAction,
   type PlacedOrderResultItem,
@@ -379,11 +379,15 @@ export function V4BagDrawer({
                             </span>
                             <button
                               type="button"
+                              disabled={
+                                item.quantity >=
+                                getMaxOrderQuantity(item.product, item.pkg)
+                              }
                               onClick={() => updateBagQty(item.id, 1)}
                               aria-label={
                                 isAr ? "زيادة الكمية" : "Increase quantity"
                               }
-                              className="w-7 h-7 rounded-lg flex items-center justify-center text-zinc-300 hover:bg-white/10 transition-colors"
+                              className="w-7 h-7 rounded-lg flex items-center justify-center text-zinc-300 hover:bg-white/10 disabled:opacity-35 disabled:cursor-not-allowed transition-colors"
                             >
                               <Plus className="w-3 h-3" />
                             </button>

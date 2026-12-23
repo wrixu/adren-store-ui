@@ -484,7 +484,7 @@ export function StorefrontClient({
                 name_ar: "الكل",
                 name_en: "All",
               },
-              ...categories,
+              ...categories.filter((c) => (categoryCountMap[c.slug] ?? 0) > 0),
             ].map((cat) => {
               const active = selectedCategory === cat.slug;
               return (

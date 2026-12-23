@@ -51,6 +51,7 @@ export default async function WalletPage() {
       is_enabled: Boolean(m.is_enabled),
       sort_order: Number(m.sort_order ?? 0),
     }))
+    .filter((m) => m.id === "oxapay" || m.account_address.trim().length > 0)
     .sort((a, b) => {
       if (a.mode !== b.mode) return a.mode === "auto" ? -1 : 1;
       return a.sort_order - b.sort_order;

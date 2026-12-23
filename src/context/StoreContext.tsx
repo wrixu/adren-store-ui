@@ -15,7 +15,11 @@ import { AlertCircle, CheckCircle2 } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/client";
 import { DEFAULT_STORE_SETTINGS } from "@/lib/constants";
-import { formatMoneyParts, formatMoneyString } from "@/lib/pricing";
+import {
+  formatMoneyParts,
+  formatMoneyString,
+  getMaxOrderQuantity,
+} from "@/lib/pricing";
 import type {
   BagItem,
   CategoryIdOrSlug,
@@ -269,7 +273,8 @@ export function StoreProvider({
       const id = `${input.product.id}::${input.pkg.id}::${JSON.stringify(
         normalizedTargets
       )}`;
-      const qtyToAdd = Math.max(1, input.quantity || 1);
+      const maxQty = getMaxOrderQuantity(input.product, input.pkg);
+      const qtyToAdd = Math.max(1, Math.min(maxQty, input.quantity || 1));
 
       setBag((prev) => {
         const existing = prev.find((item) => item.id === id);
@@ -278,7 +283,7 @@ export function StoreProvider({
             item.id === id
               ? {
                   ...item,
-                  quantity: Math.min(20, item.quantity + qtyToAdd),
+                  quantity: Math.min(maxQty, item.quantity + qtyToAdd),
                 }
               : item
           );
@@ -289,7 +294,7 @@ export function StoreProvider({
             id,
             product: input.product,
             pkg: input.pkg,
-            quantity: Math.min(20, qtyToAdd),
+            quantity: qtyToAdd,
             targetInputs: normalizedTargets,
           },
         ];
@@ -307,11 +312,11 @@ export function StoreProvider({
   const updateBagQty = useCallback((id: string, delta: number) => {
     setBag((prev) =>
       prev
-        .map((item) =>
-          item.id === id
-            ? { ...item, quantity: Math.min(20, item.quantity + delta) }
-            : item
-        )
+        .map((item) => {
+          if (item.id !== id) return item;
+          const maxQty = getMaxOrderQuantity(item.product, item.pkg);
+          return { ...item, quantity: Math.min(maxQty, item.quantity + delta) };
+        })
         .filter((item) => item.quantity > 0)
     );
   }, []);

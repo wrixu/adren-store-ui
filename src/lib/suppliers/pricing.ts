@@ -130,13 +130,18 @@ export function mapSupplierFieldsToStoreFields(
     paramsMap[rawKey] = storeKey;
     if (!seenStoreKeys.has(storeKey)) {
       seenStoreKeys.add(storeKey);
+      const isSelect =
+        field.type === "select" &&
+        Array.isArray(field.options) &&
+        field.options.length > 0;
       customFields.push({
         key: storeKey,
         label_ar: labelAr,
         label_en: labelEn,
-        placeholder,
+        placeholder: isSelect ? "" : placeholder,
         required: field.required !== false,
-        type: field.type === "number" ? "number" : "text",
+        type: isSelect ? "select" : field.type === "number" ? "number" : "text",
+        ...(isSelect ? { options: field.options } : {}),
       });
     }
   }

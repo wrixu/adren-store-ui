@@ -198,11 +198,29 @@ function normalizeFields(rawFields: unknown): SupplierFieldDescriptor[] {
     const obj = f as Record<string, unknown>;
     const key = String(obj.key || "").trim();
     if (!key) continue;
+
+    let options: SupplierFieldDescriptor["options"] = undefined;
+    if (Array.isArray(obj.options)) {
+      const cleaned: Array<string | { label: string; value: string }> = [];
+      for (const opt of obj.options) {
+        if (typeof opt === "string" && opt.trim()) {
+          cleaned.push(opt.trim());
+        } else if (opt && typeof opt === "object") {
+          const rec = opt as Record<string, unknown>;
+          const val = String(rec.value ?? rec.label ?? "").trim();
+          const lbl = String(rec.label ?? rec.value ?? "").trim();
+          if (val) cleaned.push({ label: lbl || val, value: val });
+        }
+      }
+      if (cleaned.length > 0) options = cleaned;
+    }
+
     out.push({
       key,
       label: typeof obj.label === "string" ? obj.label : key,
       type: typeof obj.type === "string" ? obj.type : "text",
       required: obj.required !== false,
+      ...(options ? { options } : {}),
     });
   }
   return out;

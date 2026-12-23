@@ -255,7 +255,7 @@ export function V4BrandEmblem({
         alt={productSlug}
         width={size}
         height={size}
-        className="object-contain rounded-lg"
+        className="w-full h-full object-cover rounded-xl"
       />
     );
   }
@@ -375,7 +375,9 @@ export function V4ObsidianStage({
         >
           <V4BrandEmblem
             productSlug={product.slug}
-            imageUrl={product.image_url}
+            imageUrl={
+              product.image_url?.startsWith("http") ? undefined : product.image_url
+            }
             size={94}
           />
         </div>

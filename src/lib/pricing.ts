@@ -1,4 +1,28 @@
-import type { Currency, Lang, StorePackage, UserProfile, VipTier } from "@/types/store";
+import type {
+  Currency,
+  Lang,
+  StorePackage,
+  StoreProduct,
+  UserProfile,
+  VipTier,
+} from "@/types/store";
+
+export function getMaxOrderQuantity(
+  product: Pick<StoreProduct, "delivery_type">,
+  pkg: Pick<StorePackage, "fulfillment_mode" | "available_stock">
+): number {
+  const stock = Math.max(0, Number(pkg.available_stock ?? 0));
+  if (stock <= 0) return 1;
+
+  if (pkg.fulfillment_mode === "supplier_api") {
+    if (product.delivery_type !== "digital_code") {
+      return 1;
+    }
+    return Math.min(10, stock);
+  }
+
+  return Math.min(20, stock);
+}
 
 export function getEffectiveUnitPrice(
   pkg: Pick<StorePackage, "price_usd" | "silver_price_usd" | "noir_price_usd">,

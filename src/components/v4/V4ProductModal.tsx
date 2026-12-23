@@ -19,7 +19,11 @@ import {
 } from "lucide-react";
 import { UI_COPY } from "@/data/translations";
 import { useStore } from "@/context/StoreContext";
-import { getEffectiveUnitPrice, getVipTierMeta } from "@/lib/pricing";
+import {
+  getEffectiveUnitPrice,
+  getMaxOrderQuantity,
+  getVipTierMeta,
+} from "@/lib/pricing";
 import {
   checkoutItemsAction,
   type PlacedOrderResultItem,
@@ -107,6 +111,7 @@ function V4ProductModalInner({
     product.packages.find((p) => p.id === selectedPkgId) || product.packages[0];
   const stockCount = selectedPkg.available_stock;
   const outOfStock = stockCount <= 0;
+  const maxQuantity = getMaxOrderQuantity(product, selectedPkg);
 
   const effectiveUnitPrice = getEffectiveUnitPrice(selectedPkg, profile);
   const totalUsd = Number((effectiveUnitPrice * quantity).toFixed(4));
@@ -398,30 +403,67 @@ function V4ProductModalInner({
 
             {product.custom_fields.length > 0 && (
               <div className="space-y-3">
-                {product.custom_fields.map((field) => (
-                  <div key={field.key} className="space-y-1.5">
-                    <label className="text-xs font-medium text-zinc-300 block">
-                      {isAr ? field.label_ar : field.label_en}
-                      {field.required && (
-                        <span className="text-emerald-400 ms-1">*</span>
+                {product.custom_fields.map((field) => {
+                  const isSelect =
+                    field.type === "select" &&
+                    Array.isArray(field.options) &&
+                    field.options.length > 0;
+                  return (
+                    <div key={field.key} className="space-y-1.5">
+                      <label className="text-xs font-medium text-zinc-300 block">
+                        {isAr ? field.label_ar : field.label_en}
+                        {field.required && (
+                          <span className="text-emerald-400 ms-1">*</span>
+                        )}
+                      </label>
+                      {isSelect ? (
+                        <select
+                          dir="ltr"
+                          value={targetInputs[field.key] || ""}
+                          onChange={(e) => {
+                            setFieldError(null);
+                            setTargetInputs((prev) => ({
+                              ...prev,
+                              [field.key]: e.target.value,
+                            }));
+                          }}
+                          className="w-full rounded-xl border border-white/10 bg-[#050507] px-3.5 py-2.5 text-sm text-white outline-none focus:border-emerald-500 transition-colors"
+                        >
+                          <option value="">
+                            {field.placeholder ||
+                              (isAr ? "اختر من القائمة..." : "Select an option...")}
+                          </option>
+                          {field.options!.map((opt) => {
+                            const optValue =
+                              typeof opt === "string" ? opt : opt.value;
+                            const optLabel =
+                              typeof opt === "string" ? opt : opt.label;
+                            return (
+                              <option key={optValue} value={optValue}>
+                                {optLabel}
+                              </option>
+                            );
+                          })}
+                        </select>
+                      ) : (
+                        <input
+                          type={field.type === "number" ? "number" : "text"}
+                          dir="ltr"
+                          value={targetInputs[field.key] || ""}
+                          onChange={(e) => {
+                            setFieldError(null);
+                            setTargetInputs((prev) => ({
+                              ...prev,
+                              [field.key]: e.target.value,
+                            }));
+                          }}
+                          placeholder={field.placeholder || ""}
+                          className="w-full rounded-xl border border-white/10 bg-[#050507] px-3.5 py-2.5 text-sm font-mono text-white outline-none focus:border-emerald-500 transition-colors"
+                        />
                       )}
-                    </label>
-                    <input
-                      type={field.type === "number" ? "number" : "text"}
-                      dir="ltr"
-                      value={targetInputs[field.key] || ""}
-                      onChange={(e) => {
-                        setFieldError(null);
-                        setTargetInputs((prev) => ({
-                          ...prev,
-                          [field.key]: e.target.value,
-                        }));
-                      }}
-                      placeholder={field.placeholder || ""}
-                      className="w-full rounded-xl border border-white/10 bg-[#050507] px-3.5 py-2.5 text-sm font-mono text-white outline-none focus:border-emerald-500 transition-colors"
-                    />
-                  </div>
-                ))}
+                    </div>
+                  );
+                })}
                 {fieldError && (
                   <p className="text-[11px] text-rose-400">{fieldError}</p>
                 )}
@@ -443,33 +485,39 @@ function V4ProductModalInner({
             )}
 
             <div className="space-y-2">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-medium text-zinc-300">
                   {copy.selectPackage}
                 </span>
-                <div className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#050507] px-1.5 py-0.5 text-xs">
-                  <button
-                    type="button"
-                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                    className="w-6 h-6 rounded hover:bg-white/10 text-zinc-300"
-                  >
-                    -
-                  </button>
-                  <span className="px-2 font-mono font-semibold tabular-nums">
-                    {quantity}
+                {maxQuantity <= 1 ? (
+                  <span className="inline-flex items-center rounded-lg border border-white/10 bg-[#050507] px-2.5 py-1 text-[11px] font-medium text-zinc-400">
+                    {isAr ? "1 لكل طلب" : "Max 1"}
                   </span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setQuantity((q) =>
-                        Math.min(Math.max(1, Math.min(20, stockCount || 1)), q + 1)
-                      )
-                    }
-                    className="w-6 h-6 rounded hover:bg-white/10 text-zinc-300"
-                  >
-                    +
-                  </button>
-                </div>
+                ) : (
+                  <div className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-[#050507] px-1.5 py-0.5 text-xs">
+                    <button
+                      type="button"
+                      disabled={quantity <= 1}
+                      onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                      className="w-6 h-6 rounded hover:bg-white/10 disabled:opacity-35 disabled:cursor-not-allowed text-zinc-300"
+                    >
+                      -
+                    </button>
+                    <span className="px-2 font-mono font-semibold tabular-nums">
+                      {Math.min(quantity, maxQuantity)}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={quantity >= maxQuantity}
+                      onClick={() =>
+                        setQuantity((q) => Math.min(maxQuantity, q + 1))
+                      }
+                      className="w-6 h-6 rounded hover:bg-white/10 disabled:opacity-35 disabled:cursor-not-allowed text-zinc-300"
+                    >
+                      +
+                    </button>
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-2 gap-2">

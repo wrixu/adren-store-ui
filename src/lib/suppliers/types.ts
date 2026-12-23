@@ -18,6 +18,7 @@ export interface SupplierFieldDescriptor {
   label?: string;
   type?: string;
   required?: boolean;
+  options?: Array<string | { label: string; value: string }>;
 }
 
 export interface SupplierMarkupRule {

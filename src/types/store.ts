@@ -7,6 +7,11 @@ export type SupplierProvider = "bulkepin";
 export type OrderStatus = "pending" | "processing" | "completed" | "rejected";
 export type DepositStatus = "pending" | "approved" | "rejected";
 
+export interface ProductCustomFieldOption {
+  label: string;
+  value: string;
+}
+
 export interface ProductCustomField {
   key: string;
   label_ar: string;
@@ -14,7 +19,7 @@ export interface ProductCustomField {
   placeholder?: string;
   required?: boolean;
   type?: "text" | "number" | "select";
-  options?: string[];
+  options?: Array<string | ProductCustomFieldOption>;
 }
 
 export interface StoreCategory {
